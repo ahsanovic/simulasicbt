@@ -10,6 +10,9 @@ use App\Enums\QuestionOptionContentType;
 use App\Enums\SubjectCode;
 use App\Enums\UserRole;
 use App\Livewire\Peserta\ModeUjian\Dashboard;
+use App\Livewire\Peserta\ModeUjian\SkbExamRoom;
+use App\Livewire\Peserta\ModeUjian\SkbResult;
+use App\Livewire\Peserta\ModeUjian\SkdResult;
 use App\Models\Event;
 use App\Models\EventParticipant;
 use App\Models\EventSession;
@@ -135,6 +138,82 @@ class ModeUjianStartGuardsTest extends TestCase
         $this->enterPin($user, 'skb', '2222');
 
         $this->assertSame(1, SkbExamAttempt::where('user_id', $user->id)->count());
+    }
+
+    public function test_skb_cannot_start_before_skd_is_finished_in_both_mode(): void
+    {
+        $this->seedSkdBank();
+        [$user] = $this->scenario(EventExamMode::Both);
+
+        $this->enterPin($user, 'skb', '2222')
+            ->assertSet('pinError', 'Selesaikan ujian SKD terlebih dahulu sebelum memulai SKB.')
+            ->assertNoRedirect();
+
+        $this->assertSame(0, SkbExamAttempt::where('user_id', $user->id)->count());
+
+        // SKD running but not finished still blocks SKB.
+        $this->enterPin($user, 'skd', '1111');
+        $this->enterPin($user, 'skb', '2222')->assertNoRedirect();
+        $this->assertSame(0, SkbExamAttempt::where('user_id', $user->id)->count());
+    }
+
+    public function test_skb_starts_after_skd_is_finished_in_both_mode(): void
+    {
+        $this->seedSkdBank();
+        [$user] = $this->scenario(EventExamMode::Both);
+        $this->enterPin($user, 'skd', '1111');
+        ExamAttempt::where('user_id', $user->id)->update(['status' => ExamAttemptStatus::Submitted, 'submitted_at' => now()]);
+
+        $this->enterPin($user, 'skb', '2222')->assertRedirect(route('peserta.mode-ujian.skb.room'));
+
+        $this->assertSame(1, SkbExamAttempt::where('user_id', $user->id)->count());
+    }
+
+    public function test_skb_only_event_starts_without_skd(): void
+    {
+        [$user] = $this->scenario(EventExamMode::Skb);
+
+        $this->enterPin($user, 'skb', '2222')->assertRedirect(route('peserta.mode-ujian.skb.room'));
+    }
+
+    public function test_result_pages_do_not_open_for_an_attempt_still_in_progress(): void
+    {
+        $this->seedSkdBank();
+        [$user] = $this->scenario(EventExamMode::Both);
+        $this->enterPin($user, 'skd', '1111');
+        $skd = ExamAttempt::where('user_id', $user->id)->first();
+
+        Livewire::actingAs($user)->test(SkdResult::class, ['attempt' => $skd])
+            ->assertRedirect(route('peserta.mode-ujian.dashboard'));
+
+        $skd->update(['status' => ExamAttemptStatus::Submitted, 'submitted_at' => now()]);
+        $this->enterPin($user, 'skb', '2222');
+        $skb = SkbExamAttempt::where('user_id', $user->id)->first();
+
+        Livewire::actingAs($user)->test(SkbResult::class, ['attempt' => $skb])
+            ->assertRedirect(route('peserta.mode-ujian.dashboard'));
+
+        app(SkbExamService::class)->submitAttempt($skb);
+
+        Livewire::actingAs($user)->test(SkbResult::class, ['attempt' => $skb->fresh()])
+            ->assertNoRedirect();
+    }
+
+    public function test_skb_room_ignores_an_attempt_of_a_non_mode_ujian_event(): void
+    {
+        [$user, $event, $session] = $this->scenario(EventExamMode::Skb);
+        $participant = EventParticipant::where('user_id', $user->id)->first();
+        $event->update(['is_mode_ujian' => false]);
+
+        SkbExamAttempt::query()->create([
+            'event_id' => $event->id, 'event_session_id' => $session->id, 'event_participant_id' => $participant->id,
+            'user_id' => $user->id, 'jabatan_skb_id' => $participant->jabatan_skb_id,
+            'started_at' => now(), 'expires_at' => now()->addHour(),
+            'status' => ExamAttemptStatus::InProgress, 'correct_score' => 5,
+        ]);
+
+        Livewire::actingAs($user)->test(SkbExamRoom::class)
+            ->assertRedirect(route('peserta.mode-ujian.dashboard'));
     }
 
     private function enterPin(User $user, string $phase, string $pin)

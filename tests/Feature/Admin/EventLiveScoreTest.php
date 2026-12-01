@@ -7,6 +7,7 @@ use App\Enums\ExamAttemptStatus;
 use App\Enums\ExamStatus;
 use App\Enums\SubjectCode;
 use App\Enums\UserRole;
+use App\Jobs\CloseExpiredEventAttemptsJob;
 use App\Livewire\Admin\Events\LiveScore;
 use App\Models\CoinTransaction;
 use App\Models\Event;
@@ -20,6 +21,7 @@ use App\Models\User;
 use App\Models\XpReward;
 use App\Services\ExamQuestionGeneratorService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -134,6 +136,37 @@ class EventLiveScoreTest extends TestCase
         $this->assertNotSame(ExamAttemptStatus::InProgress, $fresh->status);
         $this->assertNotNull($fresh->submitted_at);
         $this->assertNotNull($fresh->total_score, 'Skor akhir harus dihitung saat ditutup.');
+    }
+
+    public function test_board_queues_closing_instead_of_scoring_in_the_request(): void
+    {
+        Queue::fake();
+
+        [$admin, $event, $session, $attempts] = $this->createSessionWithAttempts();
+        $stuck = $attempts[0];
+        $stuck->update(['expires_at' => now()->subMinutes(12)]);
+
+        Livewire::actingAs($admin)
+            ->test(LiveScore::class, ['event' => $event, 'session' => $session])
+            ->get('rows');
+
+        Queue::assertPushed(CloseExpiredEventAttemptsJob::class, fn ($job) => $job->eventId === $event->id);
+        $this->assertSame(ExamAttemptStatus::InProgress, $stuck->fresh()->status, 'Penutupan attempt tidak boleh terjadi di request penonton.');
+    }
+
+    public function test_job_closes_expired_attempts_of_the_event(): void
+    {
+        [, $event, , $attempts] = $this->createSessionWithAttempts();
+        $stuck = $attempts[0];
+        $expiredAt = now()->subMinutes(12);
+        $stuck->update(['expires_at' => $expiredAt]);
+
+        app()->call([new CloseExpiredEventAttemptsJob($event->id), 'handle']);
+
+        $fresh = $stuck->fresh();
+        $this->assertNotSame(ExamAttemptStatus::InProgress, $fresh->status);
+        $this->assertNotNull($fresh->total_score);
+        $this->assertEqualsWithDelta(0, $expiredAt->diffInSeconds($fresh->submitted_at), 2);
     }
 
     public function test_closing_an_expired_attempt_records_the_real_expiry_time(): void

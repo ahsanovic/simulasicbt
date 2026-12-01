@@ -4,6 +4,7 @@ namespace App\Livewire\Admin\Events;
 
 use App\Enums\EventExamMode;
 use App\Enums\EventStatus;
+use App\Models\Edition;
 use App\Models\Event;
 use App\Models\EventSession;
 use App\Models\Exam;
@@ -30,6 +31,9 @@ class Index extends Component
     public string $name = '';
 
     public ?int $exam_id = null;
+
+    /** Edition the event draws questions from; empty = every active question (old behaviour). */
+    public ?int $edition_id = null;
 
     public string $status = 'draft';
 
@@ -60,6 +64,7 @@ class Index extends Component
                 'integer',
                 'exists:exams,id',
             ],
+            'edition_id' => ['nullable', 'integer', 'exists:editions,id'],
             'status' => ['required', 'in:draft,active,closed'],
             'public_livescore' => ['boolean'],
             'description' => ['nullable', 'string'],
@@ -86,6 +91,8 @@ class Index extends Component
     public function openCreateModal(): void
     {
         $this->resetForm();
+        // New events draw from the newest open edition unless the admin picks another.
+        $this->edition_id = Edition::current()?->id;
         $this->showModal = true;
     }
 
@@ -95,6 +102,7 @@ class Index extends Component
         $this->editingId = $event->id;
         $this->name = $event->name;
         $this->exam_id = $event->exam_id;
+        $this->edition_id = $event->edition_id;
         $this->status = $event->status->value;
         $this->public_livescore = (bool) $event->public_livescore;
         $this->description = $event->description ?? '';
@@ -123,6 +131,7 @@ class Index extends Component
         $data = [
             'name' => $validated['name'],
             'exam_id' => $validated['exam_id'] ?: null,
+            'edition_id' => $validated['edition_id'] ?: null,
             'status' => EventStatus::from($validated['status']),
             'public_livescore' => $this->public_livescore,
             'description' => $validated['description'] ?: null,
@@ -187,7 +196,7 @@ class Index extends Component
     private function resetForm(): void
     {
         $this->reset([
-            'editingId', 'name', 'exam_id', 'description', 'public_livescore',
+            'editingId', 'name', 'exam_id', 'edition_id', 'description', 'public_livescore',
             'is_mode_ujian', 'skb_question_count', 'skb_correct_score', 'skb_duration_minutes',
         ]);
         $this->status = 'draft';
@@ -207,6 +216,12 @@ class Index extends Component
 
         $exams = Exam::query()->orderBy('title')->get(['id', 'title', 'settings']);
 
-        return view('livewire.admin.events.index', compact('events', 'exams'));
+        // Open editions, plus the one this event already uses even if archived.
+        $editions = Edition::query()
+            ->where(fn ($query) => $query->whereNull('archived_at')->orWhere('id', $this->edition_id))
+            ->latestFirst()
+            ->get();
+
+        return view('livewire.admin.events.index', compact('events', 'exams', 'editions'));
     }
 }

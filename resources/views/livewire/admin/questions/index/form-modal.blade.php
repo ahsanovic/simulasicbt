@@ -68,6 +68,8 @@
                     </div>
                 </div>
 
+                @include('livewire.admin.partials.edition-picker')
+
                 @php
                     $isTkpSubject = $subject_id && optional($subjects->firstWhere('id', $subject_id))->code?->value === 'tkp';
                 @endphp

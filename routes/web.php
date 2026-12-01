@@ -25,6 +25,7 @@ use App\Livewire\Admin\Events\Index as EventsIndex;
 use App\Livewire\Admin\Events\LiveScore as EventLiveScore;
 use App\Livewire\Admin\Events\Participants as EventParticipants;
 use App\Livewire\Admin\Events\Results as EventResults;
+use App\Livewire\Admin\Editions\Index as EditionsIndex;
 use App\Livewire\Admin\Events\Sessions as EventSessions;
 use App\Livewire\Admin\Exams\Index as ExamsIndex;
 use App\Livewire\Admin\Formations\Index as FormationsIndex;
@@ -129,6 +130,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     })->name('questions.import-template');
     Route::get('/exams', ExamsIndex::class)->name('exams.index');
     Route::get('/formations', FormationsIndex::class)->name('formations.index');
+    Route::get('/editions', EditionsIndex::class)->name('editions.index');
     Route::get('/jabatan-skb', JabatanSkbIndex::class)->name('jabatan-skb.index');
     Route::get('/jabatan-skb/{jabatanSkb}/soal', JabatanSkbSoalIndex::class)->name('jabatan-skb.soal.index');
     Route::post('/jabatan-skb/{jabatanSkb}/soal/import', [SkbQuestionImportController::class, 'store'])->name('jabatan-skb.soal.import');

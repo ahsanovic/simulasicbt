@@ -183,6 +183,17 @@
                         <p class="mt-1.5 text-xs text-slate-500">Paket ujian dipakai untuk fase SKD (soal TWK/TIU/TKP).</p>
                     </div>
                     <div>
+                        <label class="ui-label">Edisi Soal</label>
+                        <select wire:model="edition_id" class="ui-select">
+                            <option value="">Semua soal aktif (tanpa edisi)</option>
+                            @foreach ($editions as $edition)
+                                <option value="{{ $edition->id }}">Edisi {{ $edition->name }}{{ $edition->archived_at ? ' (arsip)' : '' }}</option>
+                            @endforeach
+                        </select>
+                        @error('edition_id') <p class="mt-1.5 text-xs text-rose-600">{{ $message }}</p> @enderror
+                        <p class="mt-1.5 text-xs text-slate-500">Soal SKD dan SKB diambil dari edisi ini. Ganti edisi hanya sebelum ujian dimulai.</p>
+                    </div>
+                    <div>
                         <label class="ui-label">Status Event</label>
                         <select wire:model="status" class="ui-select">
                             <option value="draft">Draft</option>

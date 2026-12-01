@@ -16,6 +16,7 @@
             'items' => [
                 ['route' => 'admin.questions.index', 'label' => 'Bank Soal', 'icon' => 'questions'],
                 ['route' => 'admin.jabatan-skb.index', 'label' => 'Soal SKB', 'icon' => 'questions'],
+                ['route' => 'admin.editions.index', 'label' => 'Edisi Soal', 'icon' => 'exams'],
                 ['route' => 'admin.exams.index', 'label' => 'Kelola Ujian', 'icon' => 'exams'],
                 ['route' => 'admin.events.index', 'label' => 'Event Offline', 'icon' => 'events'],
             ],

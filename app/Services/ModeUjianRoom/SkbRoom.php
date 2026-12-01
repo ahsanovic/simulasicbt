@@ -21,6 +21,7 @@ final class SkbRoom implements RoomKind
         return SkbExamAttempt::query()
             ->where('user_id', $userId)
             ->where('status', ExamAttemptStatus::InProgress)
+            ->whereHas('event', fn ($query) => $query->where('is_mode_ujian', true))
             ->latest('id')
             ->first();
     }

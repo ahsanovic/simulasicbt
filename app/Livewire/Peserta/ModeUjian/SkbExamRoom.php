@@ -64,6 +64,7 @@ class SkbExamRoom extends Component
         $attempt = SkbExamAttempt::query()
             ->where('user_id', Auth::id())
             ->where('status', ExamAttemptStatus::InProgress)
+            ->whereHas('event', fn ($query) => $query->where('is_mode_ujian', true))
             ->latest('id')
             ->with('answers')
             ->first();

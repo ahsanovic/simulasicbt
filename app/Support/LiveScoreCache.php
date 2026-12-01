@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Closure;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -28,6 +29,12 @@ final class LiveScoreCache
 {
     public const TTL_SECONDS = 5;
 
+    /** A build never holds the lock longer than this, even if it crashes. */
+    private const LOCK_SECONDS = 20;
+
+    /** How long a viewer waits for another viewer's build before building itself. */
+    private const LOCK_WAIT_SECONDS = 5;
+
     /**
      * @template T
      *
@@ -36,11 +43,26 @@ final class LiveScoreCache
      */
     public static function remember(int $eventId, string $board, Closure $build): mixed
     {
-        return Cache::remember(
-            'livescore:'.$eventId.':v'.self::version($eventId).':'.$board,
-            self::TTL_SECONDS,
-            $build,
-        );
+        $key = 'livescore:'.$eventId.':v'.self::version($eventId).':'.$board;
+
+        $cached = Cache::get($key);
+
+        if ($cached !== null) {
+            return $cached;
+        }
+
+        // Cache::remember has no lock: when the snapshot expires (or is
+        // busted) every viewer polling at that moment would build the board
+        // at once. One viewer builds, the others wait for its result.
+        try {
+            return Cache::lock($key.':build', self::LOCK_SECONDS)->block(self::LOCK_WAIT_SECONDS, function () use ($key, $build) {
+                return Cache::get($key) ?? tap($build(), fn ($rows) => Cache::put($key, $rows, self::TTL_SECONDS));
+            });
+        } catch (LockTimeoutException) {
+            // The builder is slow: serve this viewer from its own build
+            // rather than an error page.
+            return $build();
+        }
     }
 
     /**

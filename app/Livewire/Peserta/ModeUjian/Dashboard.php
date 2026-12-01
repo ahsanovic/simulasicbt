@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Peserta\ModeUjian;
 
+use App\Enums\EventExamMode;
 use App\Enums\EventStatus;
 use App\Enums\ExamAttemptStatus;
 use App\Models\Event;
@@ -150,6 +151,19 @@ class Dashboard extends Component
 
         if ($finished) {
             throw ValidationException::withMessages(['pin' => 'Anda sudah menyelesaikan ujian SKB. Ujian tidak dapat diulang.']);
+        }
+
+        // Only "both" events chain SKB after SKD; SKB-only events start directly.
+        if ($event->exam_mode === EventExamMode::Both) {
+            $skdFinished = ExamAttempt::query()
+                ->where('event_id', $event->id)
+                ->where('user_id', Auth::id())
+                ->whereIn('status', [ExamAttemptStatus::Submitted, ExamAttemptStatus::Expired])
+                ->exists();
+
+            if (! $skdFinished) {
+                throw ValidationException::withMessages(['pin' => 'Selesaikan ujian SKD terlebih dahulu sebelum memulai SKB.']);
+            }
         }
 
         $this->ensureSessionIsOpen($session);

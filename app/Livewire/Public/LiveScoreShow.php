@@ -4,6 +4,7 @@ namespace App\Livewire\Public;
 
 use App\Enums\EventExamMode;
 use App\Enums\ExamAttemptStatus;
+use App\Jobs\CloseExpiredEventAttemptsJob;
 use App\Models\Event;
 use App\Models\ExamAttempt;
 use App\Models\SkbExamAttempt;
@@ -104,36 +105,16 @@ class LiveScoreShow extends Component
     }
 
     /**
-     * Participants whose time ran out while offline never submitted themselves,
-     * so close them out before reporting status. Both attempt types are
-     * finalized whenever they exist for this event — independent of which
-     * board is currently selected.
+     * Participants whose time ran out while offline never submitted themselves.
+     * Closing them scores every answer, which must not happen inside a
+     * viewer's request (at the deadline the whole room is due at once), so
+     * it is queued; the job is unique per event, so the polling boards can
+     * call this on every rebuild. Both attempt types are handled by the job.
+     * The board shows them as closed on a poll after the job has run.
      */
     private function closeExpiredAttempts(): void
     {
-        $mode = $this->examMode();
-
-        if ($mode->includesSkd()) {
-            $expired = ExamAttempt::query()
-                ->where('event_id', $this->eventId)
-                ->expiredButOpen()
-                ->get();
-
-            if ($expired->isNotEmpty()) {
-                app(ExamService::class)->finalizeExpiredAttempts($expired);
-            }
-        }
-
-        if ($mode->includesSkb()) {
-            $expiredSkb = SkbExamAttempt::query()
-                ->where('event_id', $this->eventId)
-                ->expiredButOpen()
-                ->get();
-
-            if ($expiredSkb->isNotEmpty()) {
-                app(SkbExamService::class)->finalizeExpiredAttempts($expiredSkb);
-            }
-        }
+        CloseExpiredEventAttemptsJob::dispatch($this->eventId);
     }
 
     /**

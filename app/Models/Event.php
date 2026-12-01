@@ -18,6 +18,7 @@ class Event extends Model
         'name',
         'code',
         'exam_id',
+        'edition_id',
         'is_mode_ujian',
         'exam_mode',
         'skb_question_count',
@@ -47,6 +48,11 @@ class Event extends Model
     public function exam(): BelongsTo
     {
         return $this->belongsTo(Exam::class);
+    }
+
+    public function edition(): BelongsTo
+    {
+        return $this->belongsTo(Edition::class);
     }
 
     public function sessions(): HasMany

@@ -45,8 +45,9 @@ class SkbExamService
         }
 
         $questionCount = (int) $event->skb_question_count;
-        $questionIds = collect($this->pickQuestionsFromPool($participant->jabatan_skb_id, $questionCount)
-            ?? $this->activeQuestions($participant->jabatan_skb_id)->inRandomOrder()->limit($questionCount)->pluck('id')->all());
+        $editionId = $event->edition_id;
+        $questionIds = collect($this->pickQuestionsFromPool($participant->jabatan_skb_id, $questionCount, $editionId)
+            ?? $this->activeQuestions($participant->jabatan_skb_id, $editionId)->inRandomOrder()->limit($questionCount)->pluck('id')->all());
 
         if ($questionIds->count() < $questionCount) {
             throw ValidationException::withMessages([
@@ -91,9 +92,9 @@ class SkbExamService
      *
      * @return list<int>|null
      */
-    private function pickQuestionsFromPool(int $jabatanSkbId, int $count): ?array
+    private function pickQuestionsFromPool(int $jabatanSkbId, int $count, ?int $editionId): ?array
     {
-        $pool = QuestionPool::ids('skb', (string) $jabatanSkbId, fn () => $this->activeQuestions($jabatanSkbId)->pluck('id')->all());
+        $pool = QuestionPool::ids('skb', $jabatanSkbId.':e'.($editionId ?? 'all'), fn () => $this->activeQuestions($jabatanSkbId, $editionId)->pluck('id')->all());
 
         if ($pool === null || count($pool) < $count) {
             return null;
@@ -101,7 +102,7 @@ class SkbExamService
 
         $picked = QuestionPool::sample($pool, $count);
 
-        if ($this->activeQuestions($jabatanSkbId)->whereKey($picked)->count() !== count($picked)) {
+        if ($this->activeQuestions($jabatanSkbId, $editionId)->whereKey($picked)->count() !== count($picked)) {
             QuestionPool::bust('skb'); // changed without model events (bulk update)
 
             return null;
@@ -110,9 +111,12 @@ class SkbExamService
         return $picked;
     }
 
-    private function activeQuestions(int $jabatanSkbId)
+    private function activeQuestions(int $jabatanSkbId, ?int $editionId = null)
     {
-        return SkbQuestion::query()->where('jabatan_skb_id', $jabatanSkbId)->where('is_active', true);
+        return SkbQuestion::query()
+            ->where('jabatan_skb_id', $jabatanSkbId)
+            ->where('is_active', true)
+            ->when($editionId !== null, fn ($query) => $query->whereHas('editions', fn ($edition) => $edition->whereKey($editionId)));
     }
 
     /**

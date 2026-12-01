@@ -6,12 +6,15 @@ use App\Enums\QuestionImportStatus;
 use App\Enums\QuestionOptionContentType;
 use App\Enums\SubjectCode;
 use App\Livewire\Concerns\HandlesImportErrorModal;
+use App\Livewire\Concerns\ManagesQuestionEditions;
+use App\Models\Edition;
 use App\Models\Material;
 use App\Models\Question;
 use App\Models\QuestionImportJob;
 use App\Models\QuestionOption;
 use App\Models\Subject;
 use App\Services\HtmlSanitizer;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -27,7 +30,7 @@ use Livewire\WithPagination;
 #[Title('Manajemen Soal')]
 class Index extends Component
 {
-    use HandlesImportErrorModal, WithFileUploads, WithPagination;
+    use HandlesImportErrorModal, ManagesQuestionEditions, WithFileUploads, WithPagination;
 
     public string $search = '';
 
@@ -138,13 +141,14 @@ class Index extends Component
 
     public function resetFilters(): void
     {
-        $this->reset(['search', 'subjectFilter', 'materialFilter']);
+        $this->reset(['search', 'subjectFilter', 'materialFilter', 'editionFilter', 'selected']);
         $this->resetPage();
     }
 
     public function openCreateModal(): void
     {
         $this->resetForm();
+        $this->edition_ids = $this->defaultEditionIds();
         $this->showModal = true;
     }
 
@@ -204,6 +208,7 @@ class Index extends Component
             'score_weight' => (int) ($option->score_weight ?? 1),
         ])->values()->toArray();
 
+        $this->loadEditionIds($question);
         $this->optionImages = [];
         $this->correctOptionIndex = max(0, (int) collect($this->options)->search(fn ($option) => $option['is_correct'] ?? false));
         $this->showModal = true;
@@ -269,6 +274,8 @@ class Index extends Component
                     'created_by' => auth()->id(),
                 ]);
             }
+
+            $this->syncEditionIds($question);
 
             $savedImagePaths = [];
 
@@ -366,7 +373,7 @@ class Index extends Component
 
     private function resetForm(): void
     {
-        $this->reset(['editingId', 'subject_id', 'material_id', 'content', 'explanation', 'correctOptionIndex', 'optionImages', 'editorImage']);
+        $this->reset(['editingId', 'subject_id', 'material_id', 'content', 'explanation', 'correctOptionIndex', 'optionImages', 'editorImage', 'edition_ids']);
         $this->difficulty = 'medium';
         $this->is_active = true;
         $this->resetOptions();
@@ -457,6 +464,19 @@ class Index extends Component
             ->first();
     }
 
+    protected function editionBank(): string
+    {
+        return 'skd';
+    }
+
+    protected function filteredQuestionQuery(): Builder
+    {
+        return $this->applyEditionFilter(Question::query()
+            ->when($this->search, fn ($q) => $q->where('content', 'like', "%{$this->search}%"))
+            ->when($this->subjectFilter, fn ($q) => $q->where('subject_id', $this->subjectFilter))
+            ->when($this->materialFilter, fn ($q) => $q->where('material_id', $this->materialFilter)));
+    }
+
     public function render()
     {
         $subjects = Subject::query()->orderBy('sort_order')->get();
@@ -464,18 +484,16 @@ class Index extends Component
         $modalMaterials = $this->materialsForSelect($this->subject_id);
         $importJob = $this->activeImportJob();
 
-        $questions = Question::query()
-            ->with(['subject', 'material.materialGroup'])
-            ->when($this->search, fn ($q) => $q->where('content', 'like', "%{$this->search}%"))
-            ->when($this->subjectFilter, fn ($q) => $q->where('subject_id', $this->subjectFilter))
-            ->when($this->materialFilter, fn ($q) => $q->where('material_id', $this->materialFilter))
+        $questions = $this->filteredQuestionQuery()
+            ->with(['subject', 'material.materialGroup', 'editions'])
             ->latest()
             ->paginate(10);
+        $editions = Edition::query()->latestFirst()->get();
 
         $previewQuestion = $this->previewQuestionId
             ? Question::query()->with(['subject', 'material.materialGroup', 'options'])->find($this->previewQuestionId)
             : null;
 
-        return view('livewire.admin.questions.index', compact('questions', 'subjects', 'materials', 'modalMaterials', 'importJob', 'previewQuestion'));
+        return view('livewire.admin.questions.index', compact('questions', 'editions', 'subjects', 'materials', 'modalMaterials', 'importJob', 'previewQuestion'));
     }
 }

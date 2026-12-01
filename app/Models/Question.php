@@ -6,6 +6,7 @@ use App\Support\ExamQuestionCache;
 use App\Support\QuestionPool;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -21,6 +22,15 @@ class Question extends Model
             ExamQuestionCache::forgetSkd($question->id);
             QuestionPool::bust('skd');
         };
+        // A new question joins the newest open edition; admins can move it
+        // or add it to other editions afterwards.
+        static::created(function (Question $question): void {
+            $edition = Edition::current();
+
+            if ($edition !== null) {
+                $question->editions()->syncWithoutDetaching([$edition->id]);
+            }
+        });
         static::saved($forget);
         static::deleted($forget);
         static::restored($forget);
@@ -51,6 +61,11 @@ class Question extends Model
     public function material(): BelongsTo
     {
         return $this->belongsTo(Material::class);
+    }
+
+    public function editions(): BelongsToMany
+    {
+        return $this->belongsToMany(Edition::class, 'edition_question');
     }
 
     public function options(): HasMany

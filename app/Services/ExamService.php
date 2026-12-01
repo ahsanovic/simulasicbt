@@ -9,6 +9,7 @@ use App\Enums\ExamStatus;
 use App\Enums\LearningPlanTaskCategory;
 use App\Jobs\GenerateExamPsychologyReportJob;
 use App\Models\CoinTransaction;
+use App\Models\Event;
 use App\Models\Exam;
 use App\Models\ExamAnswer;
 use App\Models\ExamAttempt;
@@ -42,6 +43,18 @@ class ExamService
             ->first(fn (ExamAttempt $attempt) => $attempt->isActive() && ! $attempt->isDuelAttempt());
     }
 
+    /** The edition an event draws its questions from; null = every active question. */
+    private function editionIdOfEvent(?int $eventId): ?int
+    {
+        if ($eventId === null) {
+            return null;
+        }
+
+        $editionId = Event::query()->whereKey($eventId)->value('edition_id');
+
+        return $editionId === null ? null : (int) $editionId;
+    }
+
     public function startAttempt(
         Exam $exam,
         User $user,
@@ -55,7 +68,7 @@ class ExamService
             $difficulty = $exam->settings['difficulty'] ?? 'all';
 
             try {
-                $questions = $generator->generate($difficulty);
+                $questions = $generator->generate($difficulty, $this->editionIdOfEvent($eventId));
             } catch (ValidationException $exception) {
                 throw ValidationException::withMessages([
                     'exam' => 'Bank soal tidak cukup untuk memulai ujian. Hubungi admin.',
@@ -156,7 +169,7 @@ class ExamService
             $difficulty = $exam->settings['difficulty'] ?? 'all';
 
             try {
-                $questions = $generator->generate($difficulty);
+                $questions = $generator->generate($difficulty, $this->editionIdOfEvent($attempt->event_id));
             } catch (ValidationException $exception) {
                 throw ValidationException::withMessages([
                     'reset' => 'Bank soal tidak cukup untuk mengulang ujian.',

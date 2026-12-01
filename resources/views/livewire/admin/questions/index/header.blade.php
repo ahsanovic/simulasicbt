@@ -34,5 +34,8 @@
                 <option value="{{ $material->id }}">{{ $material->display_name }}</option>
             @endforeach
         </select>
+        @include('livewire.admin.partials.edition-filter')
     </x-ui.filter-toolbar>
 </div>
+
+@include('livewire.admin.partials.edition-bulk-bar')

@@ -5,12 +5,15 @@ namespace App\Livewire\Admin\JabatanSkb;
 use App\Enums\QuestionImportStatus;
 use App\Enums\QuestionOptionContentType;
 use App\Livewire\Concerns\HandlesImportErrorModal;
+use App\Livewire\Concerns\ManagesQuestionEditions;
+use App\Models\Edition;
 use App\Models\JabatanSkb;
 use App\Models\SkbExamAnswer;
 use App\Models\SkbQuestion;
 use App\Models\SkbQuestionImportJob;
 use App\Models\SkbQuestionOption;
 use App\Services\HtmlSanitizer;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -26,7 +29,7 @@ use Livewire\WithPagination;
 #[Title('Soal SKB')]
 class SoalIndex extends Component
 {
-    use HandlesImportErrorModal, WithFileUploads, WithPagination;
+    use HandlesImportErrorModal, ManagesQuestionEditions, WithFileUploads, WithPagination;
 
     public JabatanSkb $jabatanSkb;
 
@@ -90,13 +93,14 @@ class SoalIndex extends Component
 
     public function resetFilters(): void
     {
-        $this->reset(['search']);
+        $this->reset(['search', 'editionFilter', 'selected']);
         $this->resetPage();
     }
 
     public function openCreateModal(): void
     {
         $this->resetForm();
+        $this->edition_ids = $this->defaultEditionIds();
         $this->showModal = true;
     }
 
@@ -162,6 +166,7 @@ class SoalIndex extends Component
             'is_correct' => $option->is_correct,
         ])->values()->toArray();
 
+        $this->loadEditionIds($question);
         $this->optionImages = [];
         $this->correctOptionIndex = max(0, (int) collect($this->options)->search(fn ($option) => $option['is_correct'] ?? false));
         $this->showModal = true;
@@ -208,6 +213,8 @@ class SoalIndex extends Component
                     'created_by' => auth()->id(),
                 ]);
             }
+
+            $this->syncEditionIds($question);
 
             $savedImagePaths = [];
 
@@ -344,7 +351,7 @@ class SoalIndex extends Component
 
     private function resetForm(): void
     {
-        $this->reset(['editingId', 'content', 'explanation', 'correctOptionIndex', 'optionImages', 'editorImage']);
+        $this->reset(['editingId', 'content', 'explanation', 'correctOptionIndex', 'optionImages', 'editorImage', 'edition_ids']);
         $this->difficulty = 'medium';
         $this->is_active = true;
         $this->resetOptions();
@@ -427,13 +434,25 @@ class SoalIndex extends Component
             ->first();
     }
 
+    protected function editionBank(): string
+    {
+        return 'skb';
+    }
+
+    protected function filteredQuestionQuery(): Builder
+    {
+        return $this->applyEditionFilter(SkbQuestion::query()
+            ->where('jabatan_skb_id', $this->jabatanSkb->id)
+            ->when($this->search, fn ($q) => $q->where('content', 'like', "%{$this->search}%")));
+    }
+
     public function render()
     {
-        $questions = $this->jabatanSkb->questions()
-            ->with('options')
-            ->when($this->search, fn ($q) => $q->where('content', 'like', "%{$this->search}%"))
+        $questions = $this->filteredQuestionQuery()
+            ->with(['options', 'editions'])
             ->latest()
             ->paginate(10);
+        $editions = Edition::query()->latestFirst()->get();
 
         $previewQuestion = $this->previewQuestionId
             ? $this->jabatanSkb->questions()->with('options')->find($this->previewQuestionId)
@@ -441,6 +460,6 @@ class SoalIndex extends Component
 
         $importJob = $this->activeImportJob();
 
-        return view('livewire.admin.jabatan-skb.soal-index', compact('questions', 'previewQuestion', 'importJob'));
+        return view('livewire.admin.jabatan-skb.soal-index', compact('questions', 'editions', 'previewQuestion', 'importJob'));
     }
 }

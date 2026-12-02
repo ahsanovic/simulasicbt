@@ -92,6 +92,17 @@ class Exam extends Model
             ?? SkdTarget::default();
     }
 
+    /**
+     * Editions this package draws SKD questions from (a mix is allowed);
+     * empty = follow the event's edition, else every active question.
+     *
+     * @return list<int>
+     */
+    public function editionIds(): array
+    {
+        return array_values(array_unique(array_filter(array_map('intval', (array) ($this->settings['edition_ids'] ?? [])))));
+    }
+
     public function requiresPin(): bool
     {
         return filled($this->pin);

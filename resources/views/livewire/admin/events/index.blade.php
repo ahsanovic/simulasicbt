@@ -191,7 +191,7 @@
                             @endforeach
                         </select>
                         @error('edition_id') <p class="mt-1.5 text-xs text-rose-600">{{ $message }}</p> @enderror
-                        <p class="mt-1.5 text-xs text-slate-500">Soal SKD dan SKB diambil dari edisi ini. Ganti edisi hanya sebelum ujian dimulai.</p>
+                        <p class="mt-1.5 text-xs text-slate-500">Soal SKB diambil dari edisi ini. Soal SKD mengikuti edisi yang dicentang di paket ujian; bila tidak ada, mengikuti edisi ini. Ganti edisi hanya sebelum ujian dimulai.</p>
                     </div>
                     <div>
                         <label class="ui-label">Status Event</label>

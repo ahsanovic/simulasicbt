@@ -29,15 +29,16 @@ class ExamQuestionGeneratorService
     /**
      * @return array<string, array{required: int, available: int}>
      */
-    public function availability(string $difficulty = 'all', ?int $editionId = null): array
+    public function availability(string $difficulty = 'all', int|array|null $editions = null): array
     {
+        $editionIds = $this->editionIds($editions);
         $result = [];
 
         foreach (self::SUBJECT_ORDER as $code) {
             $required = self::COUNTS_BY_SUBJECT[$code->value];
             $result[$code->value] = [
                 'required' => $required,
-                'available' => $this->baseQuery($code, $difficulty, $editionId)->count(),
+                'available' => $this->baseQuery($code, $difficulty, $editionIds)->count(),
             ];
         }
 
@@ -47,9 +48,10 @@ class ExamQuestionGeneratorService
     /**
      * @return Collection<int, int> question IDs in exam order
      */
-    public function generate(string $difficulty = 'all', ?int $editionId = null): Collection
+    public function generate(string $difficulty = 'all', int|array|null $editions = null): Collection
     {
-        $picked = $this->pickFromPool($difficulty, $editionId) ?? $this->pickFromDatabase($difficulty, $editionId);
+        $editionIds = $this->editionIds($editions);
+        $picked = $this->pickFromPool($difficulty, $editionIds) ?? $this->pickFromDatabase($difficulty, $editionIds);
         $sortOrder = 1;
 
         return collect($picked)
@@ -60,11 +62,11 @@ class ExamQuestionGeneratorService
             ->values();
     }
 
-    public function assertSufficientQuestions(string $difficulty = 'all', ?int $editionId = null): void
+    public function assertSufficientQuestions(string $difficulty = 'all', int|array|null $editions = null): void
     {
         $errors = [];
 
-        foreach ($this->availability($difficulty, $editionId) as $code => $stats) {
+        foreach ($this->availability($difficulty, $editions) as $code => $stats) {
             if ($stats['available'] < $stats['required']) {
                 $errors['difficulty'] = $this->insufficientMessage(SubjectCode::from($code), $stats['available'], $stats['required']);
                 break;
@@ -84,13 +86,27 @@ class ExamQuestionGeneratorService
      *
      * @return list<list<int>>|null
      */
-    private function pickFromPool(string $difficulty, ?int $editionId): ?array
+    /**
+     * One edition id, a list of them (a mix) or none (every active question),
+     * as a sorted list without duplicates.
+     *
+     * @return list<int>
+     */
+    private function editionIds(int|array|null $editions): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', (array) $editions))));
+        sort($ids);
+
+        return $ids;
+    }
+
+    private function pickFromPool(string $difficulty, array $editionIds): ?array
     {
         $picked = [];
 
         foreach (self::SUBJECT_ORDER as $code) {
             $required = self::COUNTS_BY_SUBJECT[$code->value];
-            $pool = QuestionPool::ids('skd', "{$code->value}:{$difficulty}:e".($editionId ?? 'all'), fn () => $this->baseQuery($code, $difficulty, $editionId)->pluck('id')->all());
+            $pool = QuestionPool::ids('skd', "{$code->value}:{$difficulty}:e".($editionIds === [] ? 'all' : implode('-', $editionIds)), fn () => $this->baseQuery($code, $difficulty, $editionIds)->pluck('id')->all());
 
             if ($pool === null || count($pool) < $required) {
                 return null; // the database path gives the exact "bank too small" answer
@@ -108,11 +124,11 @@ class ExamQuestionGeneratorService
             ->whereKey(array_merge(...$picked))
             ->where('questions.is_active', true)
             ->when($difficulty !== 'all', fn ($query) => $query->where('questions.difficulty', $difficulty))
-            ->when($editionId !== null, fn ($query) => $query->whereExists(fn ($edition) => $edition
+            ->when($editionIds !== [], fn ($query) => $query->whereExists(fn ($edition) => $edition
                 ->selectRaw('1')
                 ->from('edition_question')
                 ->whereColumn('edition_question.question_id', 'questions.id')
-                ->where('edition_question.edition_id', $editionId)))
+                ->whereIn('edition_question.edition_id', $editionIds)))
             ->pluck('subjects.code', 'questions.id');
 
         foreach (self::SUBJECT_ORDER as $block => $code) {
@@ -134,14 +150,14 @@ class ExamQuestionGeneratorService
      *
      * @return list<list<int>>
      */
-    private function pickFromDatabase(string $difficulty, ?int $editionId): array
+    private function pickFromDatabase(string $difficulty, array $editionIds): array
     {
         $picked = [];
 
         foreach (self::SUBJECT_ORDER as $code) {
             $required = self::COUNTS_BY_SUBJECT[$code->value];
 
-            $ids = $this->baseQuery($code, $difficulty, $editionId)
+            $ids = $this->baseQuery($code, $difficulty, $editionIds)
                 ->inRandomOrder()
                 ->limit($required)
                 ->pluck('id');
@@ -163,11 +179,11 @@ class ExamQuestionGeneratorService
         return "Bank soal {$code->label()} tidak cukup. Tersedia {$available} soal, dibutuhkan {$required}.";
     }
 
-    private function baseQuery(SubjectCode $code, string $difficulty, ?int $editionId = null)
+    private function baseQuery(SubjectCode $code, string $difficulty, array $editionIds = [])
     {
         return Question::query()
             ->where('is_active', true)
-            ->when($editionId !== null, fn ($query) => $query->whereHas('editions', fn ($edition) => $edition->whereKey($editionId)))
+            ->when($editionIds !== [], fn ($query) => $query->whereHas('editions', fn ($edition) => $edition->whereIn('editions.id', $editionIds)))
             ->whereHas('subject', fn ($query) => $query->where('code', $code))
             ->when($difficulty !== 'all', fn ($query) => $query->where('difficulty', $difficulty));
     }

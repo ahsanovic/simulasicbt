@@ -4,6 +4,7 @@ namespace App\Livewire\Admin\Exams;
 
 use App\Enums\ExamStatus;
 use App\Enums\SkdTarget;
+use App\Models\Edition;
 use App\Models\Exam;
 use App\Services\ExamQuestionGeneratorService;
 use Illuminate\Support\Facades\DB;
@@ -46,6 +47,9 @@ class Index extends Component
 
     public string $skd_target = 'cpns';
 
+    /** Editions the package draws from; none ticked = follow the event, else all active questions. */
+    public array $edition_ids = [];
+
     protected function rules(): array
     {
         return [
@@ -57,6 +61,8 @@ class Index extends Component
             'status' => ['required', 'in:draft,published,archived'],
             'pin' => ['nullable', 'required_if:use_pin,true', 'string', 'size:4', 'regex:/^[A-Z0-9]+$/'],
             'difficulty' => ['required', 'in:all,easy,medium,hard'],
+            'edition_ids' => ['array'],
+            'edition_ids.*' => ['integer', 'exists:editions,id'],
             'skd_target' => ['required', Rule::enum(SkdTarget::class)],
         ];
     }
@@ -112,6 +118,7 @@ class Index extends Component
         $this->pin = $exam->pin ?? '';
         $this->difficulty = $exam->settings['difficulty'] ?? 'all';
         $this->skd_target = $exam->skdTarget()->value;
+        $this->edition_ids = $exam->editionIds();
         $this->showModal = true;
     }
 
@@ -129,6 +136,7 @@ class Index extends Component
             $settings = array_merge(is_array($existingSettings) ? $existingSettings : [], [
                 'difficulty' => $validated['difficulty'],
                 'skd_target' => $validated['skd_target'],
+                'edition_ids' => array_values(array_unique(array_map('intval', $validated['edition_ids'] ?? []))),
                 'question_counts' => ExamQuestionGeneratorService::COUNTS_BY_SUBJECT,
                 'total_questions' => ExamQuestionGeneratorService::TOTAL_QUESTIONS,
             ]);
@@ -155,10 +163,10 @@ class Index extends Component
             }
 
             if (! $exam->attempts()->exists()) {
-                $generator->assertSufficientQuestions($validated['difficulty']);
+                $generator->assertSufficientQuestions($validated['difficulty'], $settings['edition_ids']);
 
                 $syncData = [];
-                foreach ($generator->generate($validated['difficulty']) as $item) {
+                foreach ($generator->generate($validated['difficulty'], $settings['edition_ids']) as $item) {
                     $syncData[$item['id']] = ['sort_order' => $item['sort_order']];
                 }
 
@@ -188,6 +196,7 @@ class Index extends Component
         $this->duration_minutes = 100;
         $this->status = 'draft';
         $this->difficulty = 'all';
+        $this->edition_ids = [];
         $this->skd_target = SkdTarget::Cpns->value;
         $this->resetValidation();
     }
@@ -200,7 +209,8 @@ class Index extends Component
             ->latest()
             ->paginate(10);
 
-        $questionAvailability = $generator->availability($this->difficulty);
+        $questionAvailability = $generator->availability($this->difficulty, $this->edition_ids);
+        $editions = Edition::query()->active()->latestFirst()->get();
 
         $editingExamHasAttempts = $this->editingId
             ? Exam::query()->whereKey($this->editingId)->whereHas('attempts')->exists()
@@ -209,6 +219,7 @@ class Index extends Component
         return view('livewire.admin.exams.index', compact(
             'exams',
             'questionAvailability',
+            'editions',
             'editingExamHasAttempts',
         ))->with('skdTargetOptions', SkdTarget::options());
     }

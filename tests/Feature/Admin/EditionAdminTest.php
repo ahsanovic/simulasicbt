@@ -184,6 +184,74 @@ class EditionAdminTest extends TestCase
         $this->assertTrue($target->skbQuestions()->whereKey($question->id)->exists());
     }
 
+    public function test_exam_package_draws_from_a_mix_of_editions(): void
+    {
+        $generator = app(\App\Services\ExamQuestionGeneratorService::class);
+        $this->seedFullBank();
+        $first = Edition::resolve('2026-1');
+        $this->artisan('edition:create', ['year' => 2026, 'sequence' => 2])->assertSuccessful();
+        $second = Edition::resolve('2026-2');
+        $this->artisan('edition:create', ['year' => 2026, 'sequence' => 3])->assertSuccessful();
+        $third = Edition::resolve('2026-3');
+
+        $count = fn ($ids) => array_sum(array_column($generator->availability('all', $ids), 'available'));
+        $all = $count($first->id);
+
+        $this->assertGreaterThan(0, $all);
+        $this->assertSame(0, $count($second->id));
+        // Mix: the empty edition adds nothing, the full one supplies the questions.
+        $this->assertSame($all, $count([$first->id, $second->id]));
+
+        // Link half of the bank to edition 3: a mix of 2 and 3 sees only that half.
+        $half = Question::query()->orderBy('id')->limit(10)->pluck('id');
+        app(\App\Services\EditionService::class)->attach($third, 'skd', $half);
+        $this->assertSame(10, $count([$second->id, $third->id]));
+        $this->assertSame($all, $count([$first->id, $third->id]));
+        $this->assertSame($all, $count([]));
+    }
+
+    public function test_exam_form_stores_the_ticked_editions(): void
+    {
+        $this->seedFullBank();
+        $this->artisan('edition:create', ['year' => 2026, 'sequence' => 2, '--copy-from' => '2026-1'])->assertSuccessful();
+        $ids = [Edition::resolve('2026-1')->id, Edition::resolve('2026-2')->id];
+
+        Livewire::actingAs($this->admin)->test(\App\Livewire\Admin\Exams\Index::class)
+            ->call('openCreateModal')
+            ->set('title', 'Paket Campuran')
+            ->set('edition_ids', $ids)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $exam = \App\Models\Exam::query()->where('title', 'Paket Campuran')->firstOrFail();
+        $this->assertEqualsCanonicalizing($ids, $exam->editionIds());
+    }
+
+    public function test_exam_form_blocks_an_edition_without_enough_questions(): void
+    {
+        $this->seedFullBank();
+        $this->artisan('edition:create', ['year' => 2026, 'sequence' => 2])->assertSuccessful();
+
+        Livewire::actingAs($this->admin)->test(\App\Livewire\Admin\Exams\Index::class)
+            ->call('openCreateModal')
+            ->set('title', 'Paket Kosong')
+            ->set('edition_ids', [Edition::resolve('2026-2')->id])
+            ->call('save')
+            ->assertHasErrors();
+    }
+
+    private function seedFullBank(): void
+    {
+        foreach (\App\Enums\SubjectCode::cases() as $code) {
+            $subject = Subject::query()->create(['code' => $code, 'name' => $code->label(), 'slug' => $code->value, 'sort_order' => 1]);
+            $material = Material::query()->create(['subject_id' => $subject->id, 'slug' => 'm-'.$code->value, 'name' => 'Materi', 'sort_order' => 1]);
+
+            for ($i = 0; $i < \App\Services\ExamQuestionGeneratorService::COUNTS_BY_SUBJECT[$code->value]; $i++) {
+                Question::query()->create(['subject_id' => $subject->id, 'material_id' => $material->id, 'content' => "Q{$i}", 'difficulty' => 'medium', 'is_active' => true]);
+            }
+        }
+    }
+
     private function question(): Question
     {
         $subject = Subject::query()->firstOrCreate(['code' => SubjectCode::Twk], ['name' => 'TWK', 'slug' => 'twk', 'sort_order' => 1]);

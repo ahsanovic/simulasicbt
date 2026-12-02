@@ -79,6 +79,22 @@
                     @endif
                 </div>
 
+                <div>
+                    <label class="ui-label">Edisi Soal</label>
+                    <div class="flex flex-wrap gap-x-5 gap-y-2 rounded-xl border border-slate-200 p-3">
+                        @forelse ($editions as $edition)
+                            <label class="flex items-center gap-2 text-sm text-slate-700" wire:key="exam-edition-{{ $edition->id }}">
+                                <input type="checkbox" wire:model.live="edition_ids" value="{{ $edition->id }}" @disabled($editingExamHasAttempts) class="h-4 w-4 rounded border-slate-300 text-primary-600">
+                                Edisi {{ $edition->name }}
+                            </label>
+                        @empty
+                            <span class="text-xs text-slate-500">Belum ada edisi terbuka.</span>
+                        @endforelse
+                    </div>
+                    @error('edition_ids.*') <p class="mt-1.5 text-xs text-rose-600">{{ $message }}</p> @enderror
+                    <p class="mt-1.5 text-xs text-slate-500">Centang satu edisi atau beberapa edisi (campuran). Tanpa centang, ujian mengikuti edisi event, atau semua soal aktif bila bukan event.</p>
+                </div>
+
                 <div class="rounded-xl border border-primary-200 bg-primary-50/50 p-4">
                     <h3 class="text-sm font-bold text-slate-900">Komposisi Soal (otomatis &amp; acak)</h3>
                     <p class="mt-1 text-sm text-slate-600">

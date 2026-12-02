@@ -43,16 +43,21 @@ class ExamService
             ->first(fn (ExamAttempt $attempt) => $attempt->isActive() && ! $attempt->isDuelAttempt());
     }
 
-    /** The edition an event draws its questions from; null = every active question. */
-    private function editionIdOfEvent(?int $eventId): ?int
+    /**
+     * Editions the SKD questions come from: the package's own choice (may be a
+     * mix), else the event's edition, else every active question (empty list).
+     *
+     * @return list<int>
+     */
+    private function editionIdsFor(Exam $exam, ?int $eventId): array
     {
-        if ($eventId === null) {
-            return null;
+        if ($exam->editionIds() !== []) {
+            return $exam->editionIds();
         }
 
-        $editionId = Event::query()->whereKey($eventId)->value('edition_id');
+        $editionId = $eventId === null ? null : Event::query()->whereKey($eventId)->value('edition_id');
 
-        return $editionId === null ? null : (int) $editionId;
+        return $editionId === null ? [] : [(int) $editionId];
     }
 
     public function startAttempt(
@@ -68,7 +73,7 @@ class ExamService
             $difficulty = $exam->settings['difficulty'] ?? 'all';
 
             try {
-                $questions = $generator->generate($difficulty, $this->editionIdOfEvent($eventId));
+                $questions = $generator->generate($difficulty, $this->editionIdsFor($exam, $eventId));
             } catch (ValidationException $exception) {
                 throw ValidationException::withMessages([
                     'exam' => 'Bank soal tidak cukup untuk memulai ujian. Hubungi admin.',
@@ -169,7 +174,7 @@ class ExamService
             $difficulty = $exam->settings['difficulty'] ?? 'all';
 
             try {
-                $questions = $generator->generate($difficulty, $this->editionIdOfEvent($attempt->event_id));
+                $questions = $generator->generate($difficulty, $this->editionIdsFor($exam, $attempt->event_id));
             } catch (ValidationException $exception) {
                 throw ValidationException::withMessages([
                     'reset' => 'Bank soal tidak cukup untuk mengulang ujian.',

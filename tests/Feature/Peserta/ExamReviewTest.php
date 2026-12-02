@@ -2,11 +2,14 @@
 
 namespace Tests\Feature\Peserta;
 
+use App\Enums\EventExamMode;
+use App\Enums\EventStatus;
 use App\Enums\ExamAttemptStatus;
 use App\Enums\ExamStatus;
 use App\Enums\SubjectCode;
 use App\Enums\UserRole;
 use App\Livewire\Peserta\ExamReview;
+use App\Models\Event;
 use App\Models\Exam;
 use App\Models\ExamAnswer;
 use App\Models\ExamAttempt;
@@ -43,6 +46,35 @@ class ExamReviewTest extends TestCase
         $this->actingAs($user)
             ->get(route('peserta.exam.review', $attempt))
             ->assertNotFound();
+    }
+
+    public function test_mode_ujian_attempt_never_opens_the_answer_key_review(): void
+    {
+        [$user, $attempt] = $this->createSubmittedAttemptWithQuestions();
+        $admin = User::factory()->create(['role' => UserRole::Admin]);
+        $event = Event::query()->create([
+            'name' => 'Mode Ujian', 'exam_id' => $attempt->exam_id, 'status' => EventStatus::Active,
+            'created_by' => $admin->id, 'is_mode_ujian' => true, 'exam_mode' => EventExamMode::Skd,
+        ]);
+        $attempt->update(['event_id' => $event->id]);
+
+        $this->actingAs($user)
+            ->get(route('peserta.exam.review', $attempt))
+            ->assertNotFound();
+    }
+
+    public function test_review_stays_open_for_a_plain_event_attempt(): void
+    {
+        [$user, $attempt] = $this->createSubmittedAttemptWithQuestions();
+        $admin = User::factory()->create(['role' => UserRole::Admin]);
+        $event = Event::query()->create([
+            'name' => 'Event Biasa', 'exam_id' => $attempt->exam_id, 'status' => EventStatus::Active, 'created_by' => $admin->id,
+        ]);
+        $attempt->update(['event_id' => $event->id]);
+
+        $this->actingAs($user)
+            ->get(route('peserta.exam.review', $attempt))
+            ->assertOk();
     }
 
     public function test_peserta_cannot_view_review_for_other_users_attempt(): void

@@ -421,12 +421,15 @@ class ExamAttempt extends Model
 
     public function scopeReviewableForUser(Builder $query, int $userId): Builder
     {
+        // Mode Ujian attempts never open the answer key: the same questions are
+        // used in later events, and the room's result page shows scores only.
         return $query
             ->where('user_id', $userId)
             ->whereIn('status', [
                 ExamAttemptStatus::Submitted,
                 ExamAttemptStatus::Expired,
-            ]);
+            ])
+            ->whereDoesntHave('event', fn (Builder $event) => $event->where('is_mode_ujian', true));
     }
 
     public static function findReviewableForUser(int $attemptId, int $userId): self

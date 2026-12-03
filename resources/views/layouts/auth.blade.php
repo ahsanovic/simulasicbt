@@ -25,12 +25,18 @@
         <div class="absolute inset-0 opacity-[0.35] mix-blend-multiply" style="background-image:url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%22160%22%3E%3Cfilter id=%22n%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.8%22 numOctaves=%222%22 stitchTiles=%22stitch%22/%3E%3CfeColorMatrix values=%220 0 0 0 0.4 0 0 0 0 0.4 0 0 0 0 0.45 0 0 0 0.18 0%22/%3E%3C/filter%3E%3Crect width=%22100%25%22 height=%22100%25%22 filter=%22url(%23n)%22/%3E%3C/svg%3E')"></div>
     </div>
 
-    @php($wall = app(\App\Services\TestimonialService::class)->featuredForLogin())
+    {{-- Mode Sedang Ujian: the testimonial panel gives way to the closure notice. --}}
+    @php
+        $locked = \App\Support\ExamLockdown::active();
+        $wall = $locked ? [] : app(\App\Services\TestimonialService::class)->featuredForLogin();
+        $reopensAt = $locked ? \App\Support\ExamLockdown::reopensAt() : null;
+        $hasAside = $locked || $wall !== [];
+    @endphp
 
     <main @class([
         'mx-auto grid min-h-screen w-full items-center gap-12 px-5 py-10',
-        'max-w-[26rem]' => $wall === [],
-        'max-w-6xl lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-20' => $wall !== [],
+        'max-w-[26rem]' => ! $hasAside,
+        'max-w-6xl lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-20' => $hasAside,
     ])>
         <div class="w-full lg:order-2">
             <header class="auth-rise">
@@ -38,12 +44,18 @@
                     <img src="{{ asset('images/jatimlogo.png') }}" alt="Pemerintah Provinsi Jawa Timur" class="h-9 w-auto object-contain">
                     <img src="{{ asset('images/bkdlogo.png') }}" alt="BKD Provinsi Jawa Timur" class="h-9 w-auto object-contain">
                 </div>
-                <p class="mt-9 text-sm font-medium text-slate-500">Dari BKD Provinsi Jawa Timur</p>
-                <h1 class="mt-2text-balance text-[1.9rem] font-extrabold leading-[1.08] tracking-[-0.03em] text-slate-900 sm:text-[2.25rem]">
-                    Platform Latihan Soal CASN Gratis
-                    <span class="text-slate-400">dari Pemprov Jatim untuk Semua.</span>
-                </h1>
-                <p class="mt-3 text-sm text-slate-500">Simulasi SKD, drill soal, dan rapor kesiapan berbasis AI. Tanpa biaya, tanpa syarat berbelit.</p>
+                @if ($locked)
+                    <p class="mt-9 text-sm font-medium text-slate-500">{{ \App\Support\ExamLockdown::BRAND }}</p>
+                    <h1 class="mt-2 text-balance text-[1.9rem] font-extrabold leading-[1.08] tracking-[-0.03em] text-slate-900 sm:text-[2.25rem]">Masuk Ujian</h1>
+                    <p class="mt-3 text-sm text-slate-500">Khusus peserta ujian dan admin.</p>
+                @else
+                    <p class="mt-9 text-sm font-medium text-slate-500">Dari BKD Provinsi Jawa Timur</p>
+                    <h1 class="mt-2 text-balance text-[1.9rem] font-extrabold leading-[1.08] tracking-[-0.03em] text-slate-900 sm:text-[2.25rem]">
+                        Platform Latihan Soal CASN Gratis
+                        <span class="text-slate-400">dari Pemprov Jatim untuk Semua.</span>
+                    </h1>
+                    <p class="mt-3 text-sm text-slate-500">Simulasi SKD, drill soal, dan rapor kesiapan berbasis AI. Tanpa biaya, tanpa syarat berbelit.</p>
+                @endif
             </header>
 
             <div class="auth-rise auth-rise-2 mt-8 rounded-[28px] border border-white/70 bg-white/65 p-6 shadow-[0_1px_0_rgba(255,255,255,0.8)_inset,0_24px_60px_-24px_rgba(79,70,229,0.25)] backdrop-blur-xl sm:p-7">
@@ -51,12 +63,51 @@
             </div>
 
             <footer class="mt-8 text-center text-[11px] leading-relaxed text-slate-400 lg:text-left">
-                Kunci jawaban &amp; pembahasan · Waktu ujian real-time · Rapor berbasis AI<br>
+                @unless ($locked)
+                    Kunci jawaban &amp; pembahasan · Waktu ujian real-time · Rapor berbasis AI<br>
+                @endunless
                 © {{ date('Y') }} BKD Provinsi Jawa Timur
             </footer>
         </div>
 
-        @if ($wall !== [])
+        @if ($locked)
+            <section aria-label="Pemberitahuan ujian" class="auth-rise auth-rise-3 min-w-0 lg:order-1 lg:py-6">
+                <p class="inline-flex items-center gap-2 rounded-full bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-700 ring-1 ring-amber-600/15">
+                    <span class="relative flex h-2 w-2">
+                        <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75"></span>
+                        <span class="relative inline-flex h-2 w-2 rounded-full bg-amber-500"></span>
+                    </span>
+                    Sedang Berlangsung Ujian
+                </p>
+                <h2 class="mt-5 max-w-xl text-balance text-3xl font-extrabold leading-[1.05] tracking-[-0.03em] text-slate-900 sm:text-4xl">
+                    Latihan ditutup sementara <span class="text-slate-400">karena ada ujian.</span>
+                </h2>
+                <p class="mt-4 max-w-md text-sm leading-relaxed text-slate-600">
+                    Layanan sedang dipakai untuk pelaksanaan <span class="font-semibold text-slate-900">{{ \App\Support\ExamLockdown::BRAND }}</span>, jadi simulasi dan drill soal belum bisa dibuka.
+                </p>
+
+                <div class="mt-6 max-w-md rounded-3xl border border-white/70 bg-white/70 p-6 shadow-[0_18px_40px_-24px_rgba(79,70,229,0.3)] backdrop-blur-xl">
+                    <p class="text-xs font-semibold text-slate-500">Dibuka kembali</p>
+                    @if ($reopensAt)
+                        <p class="mt-1.5 text-2xl font-extrabold leading-tight tracking-[-0.02em] text-slate-900">
+                            {{ $reopensAt->locale('id')->translatedFormat('l, j F Y') }}
+                        </p>
+                        <p class="mt-0.5 text-2xl font-extrabold leading-tight tracking-[-0.02em] text-indigo-600">
+                            pukul {{ $reopensAt->format('H:i') }} WIB
+                        </p>
+                        @if ($reopensAt->isFuture())
+                            <p class="mt-3 text-xs text-slate-500">Sekitar {{ $reopensAt->locale('id')->diffForHumans(['parts' => 2, 'short' => false, 'syntax' => \Carbon\CarbonInterface::DIFF_ABSOLUTE]) }} lagi</p>
+                        @endif
+                    @else
+                        <p class="mt-1.5 text-2xl font-extrabold leading-tight tracking-[-0.02em] text-slate-900">Akan diumumkan kemudian</p>
+                    @endif
+                </div>
+
+                @if ($message = \App\Support\ExamLockdown::message())
+                    <p class="mt-4 max-w-md whitespace-pre-line rounded-2xl bg-white/60 px-4 py-3 text-sm text-slate-700 ring-1 ring-white/70">{{ $message }}</p>
+                @endif
+            </section>
+        @elseif ($wall !== [])
             <section aria-label="Cerita peserta" class="auth-rise auth-rise-3 min-w-0 lg:order-1 lg:py-6">
                 <h2 class="max-w-xl text-balance text-3xl font-extrabold leading-[1.05] tracking-[-0.03em] text-slate-900 sm:text-4xl">
                     Kata Mereka <span class="text-slate-400">dari Pejuang CASN</span>

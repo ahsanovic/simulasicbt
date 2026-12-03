@@ -38,6 +38,16 @@ class Index extends Component
         $this->resetPage();
     }
 
+    public function toggleFeatured(int $id, TestimonialService $testimonialService): void
+    {
+        $testimonial = Testimonial::query()->findOrFail($id);
+        $featured = ! $testimonial->is_featured;
+
+        if (! $testimonialService->setFeatured($testimonial, $featured)) {
+            session()->flash('error', 'Maksimal '.TestimonialService::MAX_FEATURED.' testimoni tampil di halaman login. Lepas salah satu dulu.');
+        }
+    }
+
     public function viewDetail(int $id): void
     {
         $this->viewingId = $id;
@@ -82,6 +92,7 @@ class Index extends Component
             'reactions' => $allTestimonials->sum(fn (Testimonial $item) => $item->reactionsScore()),
             'anonymous' => $allTestimonials->where('is_anonymous', true)->count(),
             'with_turning_point' => $allTestimonials->filter(fn (Testimonial $item) => filled($item->turning_point))->count(),
+            'featured' => Testimonial::query()->where('is_featured', true)->count(),
             'average_rating' => $testimonialService->averageRating(),
             'rating_distribution' => $testimonialService->ratingDistribution(),
         ];

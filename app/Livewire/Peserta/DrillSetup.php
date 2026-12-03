@@ -12,12 +12,14 @@ use App\Services\ExamWeaknessAnalysisService;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 #[Layout('layouts.peserta', ['activeNav' => 'drill', 'showNav' => true])]
 #[Title('Drill Soal')]
 class DrillSetup extends Component
 {
+    #[Url(as: 'mapel')]
     public string $subjectCode = 'tiu';
 
     /** @var list<int> */

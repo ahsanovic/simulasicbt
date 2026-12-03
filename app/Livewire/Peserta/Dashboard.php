@@ -6,12 +6,15 @@ use App\Enums\ExamAttemptStatus;
 use App\Livewire\Concerns\InteractsWithFullExamStart;
 use App\Models\ExamAttempt;
 use App\Services\CoinService;
+use App\Services\DeepSeekRecommendationService;
 use App\Services\ExamCatalogService;
+use App\Services\ExamWeaknessAnalysisService;
 use App\Services\FlashcardService;
 use App\Services\FormationMatchmakingService;
 use App\Services\GamificationService;
 use App\Services\LeaderboardSummaryService;
 use App\Services\LearningPlanService;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -30,6 +33,8 @@ class Dashboard extends Component
         FormationMatchmakingService $formationMatchmaking,
         ExamCatalogService $examCatalog,
         LearningPlanService $learningPlanService,
+        ExamWeaknessAnalysisService $weaknessAnalysis,
+        DeepSeekRecommendationService $recommendations,
     ) {
         $user = auth()->user();
         $userId = (int) $user->id;
@@ -50,8 +55,24 @@ class Dashboard extends Component
             ? $formationMatchmaking->getDashboardSummary($user)
             : null;
 
+        $exams = $examCatalog->availableFullSimulationsFor($userId);
+        $featuredExam = $exams->first(fn ($exam) => $exam->in_progress_attempt)
+            ?? $exams->first(fn ($exam) => $exam->isAvailable());
+
+        // The service caches these stats for a day, so this stays cheap per visit.
+        $pillars = $hasHistory ? ($weaknessAnalysis->getStatsForUser($userId)['pillars'] ?? []) : [];
+        $weakestPillar = collect($pillars)->sortBy('percentage')->keys()->first();
+        $aiSummary = $hasHistory ? $recommendations->getStoredRecommendation($userId) : null;
+
         return view('livewire.peserta.dashboard', [
-            'exams' => $examCatalog->availableFullSimulationsFor($userId),
+            'exams' => $exams,
+            'featuredExam' => $featuredExam,
+            'pillars' => $pillars,
+            'weakestPillar' => $weakestPillar,
+            'aiExcerpt' => $aiSummary
+                ? Str::limit(trim(preg_replace('/[#*_`>-]+/', ' ', strip_tags($aiSummary->recommendation_text))), 190)
+                : null,
+            'aiGeneratedAt' => $aiSummary?->generated_at,
             'hasHistory' => $hasHistory,
             'totalXp' => $totalXp,
             'coinBalance' => $coinBalance,

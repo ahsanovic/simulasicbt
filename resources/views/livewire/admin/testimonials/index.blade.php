@@ -1,6 +1,16 @@
 <div>
     <x-ui.page-header title="Hasil Testimoni" description="Pantau cerita peserta, fitur andalan yang disukai, dan reaksi dari sesama pejuang CPNS." />
 
+    <x-ui.flash-toast />
+
+    <div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-100 bg-violet-50/60 px-5 py-4">
+        <div>
+            <p class="text-sm font-semibold text-violet-900">Tampil di halaman login: {{ $stats['featured'] }} / {{ \App\Services\TestimonialService::MAX_FEATURED }}</p>
+            <p class="text-xs text-violet-700/80">Aktifkan tombol "Login" pada testimoni yang ingin dipamerkan ke pengunjung. Nama anonim tetap disamarkan.</p>
+        </div>
+        <a href="{{ route('login') }}" target="_blank" rel="noopener" class="ui-btn-ghost px-3 py-1.5 text-xs">Lihat halaman login ↗</a>
+    </div>
+
     <div class="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <x-ui.stat-card
             label="Total Testimoni"
@@ -68,6 +78,7 @@
                         <th class="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Cerita</th>
                         <th class="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Fitur</th>
                         <th class="px-5 py-3.5 text-center text-xs font-semibold uppercase tracking-wider text-slate-500">Reaksi</th>
+                        <th class="px-5 py-3.5 text-center text-xs font-semibold uppercase tracking-wider text-slate-500">Login</th>
                         <th class="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Dikirim</th>
                         <th class="px-5 py-3.5 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Aksi</th>
                     </tr>
@@ -116,6 +127,14 @@
                                     <span>🔥 {{ number_format($testimonial->fires_count) }}</span>
                                 </div>
                             </td>
+                            <td class="px-5 py-4 text-center">
+                                <button type="button" role="switch" aria-checked="{{ $testimonial->is_featured ? 'true' : 'false' }}"
+                                        aria-label="Tampilkan di halaman login"
+                                        wire:click="toggleFeatured({{ $testimonial->id }})" wire:loading.attr="disabled" wire:target="toggleFeatured({{ $testimonial->id }})"
+                                        class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition {{ $testimonial->is_featured ? 'bg-violet-600' : 'bg-slate-200' }}">
+                                    <span class="inline-block h-5 w-5 rounded-full bg-white shadow transition {{ $testimonial->is_featured ? 'translate-x-5' : 'translate-x-0.5' }}"></span>
+                                </button>
+                            </td>
                             <td class="px-5 py-4 text-slate-500">{{ $testimonial->created_at->translatedFormat('d M Y H:i') }}</td>
                             <td class="px-5 py-4 text-right">
                                 <button type="button" wire:click="viewDetail({{ $testimonial->id }})" class="ui-btn-ghost px-3 py-1.5">Detail</button>
@@ -123,7 +142,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="px-5 py-12 text-center text-slate-500">Belum ada testimoni dari peserta.</td>
+                            <td colspan="9" class="px-5 py-12 text-center text-slate-500">Belum ada testimoni dari peserta.</td>
                         </tr>
                     @endforelse
                 </tbody>

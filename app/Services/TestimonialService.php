@@ -9,12 +9,17 @@ use App\Models\Testimonial;
 use App\Models\TestimonialReaction;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class TestimonialService
 {
     public const PER_PAGE = 12;
+
+    public const MAX_FEATURED = 6;
+
+    private const FEATURED_CACHE_KEY = 'testimonials.featured.login';
 
     public const MAX_PER_PAGE = 60;
 
@@ -154,6 +159,55 @@ class TestimonialService
 
             $this->incrementReactionCount($testimonial, $type);
         });
+    }
+
+    /**
+     * Testimonials an admin picked for the public login page, already reduced to
+     * the fields safe to show to guests.
+     *
+     * @return list<array{name: string, initials: string, subtitle: string, rating: ?int, story: string}>
+     */
+    public function featuredForLogin(): array
+    {
+        return Cache::remember(self::FEATURED_CACHE_KEY, 300, function (): array {
+            return Testimonial::query()
+                ->with('user')
+                ->where('is_featured', true)
+                ->orderByDesc('featured_at')
+                ->limit(self::MAX_FEATURED)
+                ->get()
+                ->map(fn (Testimonial $testimonial) => [
+                    'name' => $this->displayName($testimonial),
+                    'initials' => $this->avatarInitials($testimonial),
+                    'subtitle' => $this->displaySubtitle($testimonial),
+                    'rating' => $testimonial->rating,
+                    'story' => Str::limit(trim($testimonial->story), 200),
+                ])
+                ->all();
+        });
+    }
+
+    public function forgetFeaturedCache(): void
+    {
+        Cache::forget(self::FEATURED_CACHE_KEY);
+    }
+
+    /** Returns false when turning it on would exceed the login page limit. */
+    public function setFeatured(Testimonial $testimonial, bool $featured): bool
+    {
+        if ($featured && ! $testimonial->is_featured
+            && Testimonial::query()->where('is_featured', true)->count() >= self::MAX_FEATURED) {
+            return false;
+        }
+
+        $testimonial->update([
+            'is_featured' => $featured,
+            'featured_at' => $featured ? now() : null,
+        ]);
+
+        $this->forgetFeaturedCache();
+
+        return true;
     }
 
     public function displayName(Testimonial $testimonial): string

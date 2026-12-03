@@ -7,6 +7,7 @@ use App\Enums\DrillFocusMode;
 use App\Enums\ExamAttemptStatus;
 use App\Enums\ExamAttemptType;
 use App\Enums\SubjectCode;
+use App\Models\Exam;
 use App\Models\ExamAnswer;
 use App\Models\Material;
 use App\Models\Question;
@@ -30,6 +31,20 @@ class DrillQuestionGeneratorService
     public const MAX_DURATION_MINUTES = 120;
 
     private const MIXED_WEAK_RATIO = 0.7;
+
+    /** @var list<int>|null */
+    private ?array $editionIds = null;
+
+    /**
+     * Editions ticked on the "Drill Soal" package in Kelola Ujian; none ticked
+     * means every active question, as before.
+     *
+     * @return list<int>
+     */
+    private function editionIds(): array
+    {
+        return $this->editionIds ??= Exam::query()->where('slug', 'drill-soal')->first()?->editionIds() ?? [];
+    }
 
     /**
      * @return list<int>
@@ -118,6 +133,7 @@ class DrillQuestionGeneratorService
         return Question::query()
             ->where('is_active', true)
             ->whereIn('material_id', $materialIds)
+            ->when($this->editionIds() !== [], fn ($query) => $query->whereHas('editions', fn ($edition) => $edition->whereIn('editions.id', $this->editionIds())))
             ->whereHas('subject', fn ($query) => $query->where('code', $subjectCode));
     }
 
@@ -219,6 +235,7 @@ class DrillQuestionGeneratorService
             ->whereHas('question', fn ($query) => $query
                 ->where('is_active', true)
                 ->whereIn('material_id', $materialIds)
+                ->when($this->editionIds() !== [], fn ($q) => $q->whereHas('editions', fn ($edition) => $edition->whereIn('editions.id', $this->editionIds())))
                 ->whereHas('subject', fn ($subjectQuery) => $subjectQuery->where('code', $subjectCode)))
             ->with(['selectedOption', 'question.options'])
             ->get()

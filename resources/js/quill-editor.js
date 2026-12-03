@@ -1,9 +1,13 @@
 import Quill from 'quill';
 import 'quill/dist/quill.snow.css';
+import QuillTableBetter from 'quill-table-better';
+import 'quill-table-better/dist/quill-table-better.css';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 
 window.katex = katex;
+
+Quill.register({ 'modules/table-better': QuillTableBetter }, true);
 
 const BaseImage = Quill.import('formats/image');
 
@@ -64,14 +68,28 @@ function insertImage(quill, index, path) {
     return true;
 }
 
+/**
+ * Clean HTML for saving: semantic markup (real <ul>/<ol>, plain <table>) without
+ * the helper <temporary> nodes the table plugin keeps inside tables while editing.
+ */
+function editorHtml(quill) {
+    return quill.getSemanticHTML()
+        // helper nodes the table plugin keeps inside a table while editing
+        .replace(/<temporary[^>]*>[\s\S]*?<\/temporary>/gi, '')
+        // editing-only highlight classes
+        .replace(/\s*class="ql-cell-(?:focused|selected)"/g, '')
+        // getSemanticHTML turns every space into &nbsp;, which stops lines from wrapping
+        .replace(/&nbsp;/g, ' ');
+}
+
 function syncContent(quill, wire) {
-    wire.$set('content', quill.root.innerHTML, false);
+    wire.$set('content', editorHtml(quill), false);
 }
 
 window.syncQuestionContentEditor = function syncQuestionContentEditor(wire) {
-    const editorEl = document.getElementById('question-content-editor');
+    const quill = document.getElementById('question-content-editor')?.__questionQuill;
 
-    return editorEl?.__questionQuill?.root?.innerHTML ?? '';
+    return quill ? editorHtml(quill) : '';
 };
 
 window.saveQuestionForm = async function saveQuestionForm(wire) {
@@ -139,7 +157,7 @@ window.initQuestionContentEditor = function initQuestionContentEditor(editorEl, 
                     [{ header: [1, 2, 3, false] }],
                     ['bold', 'italic', 'underline'],
                     [{ list: 'ordered' }, { list: 'bullet' }],
-                    ['link', 'image'],
+                    ['link', 'image', 'table-better'],
                     ['clean'],
                 ],
                 handlers: {
@@ -147,6 +165,15 @@ window.initQuestionContentEditor = function initQuestionContentEditor(editorEl, 
                         pickImage(quill, wire);
                     },
                 },
+            },
+            table: false,
+            'table-better': {
+                language: 'en_US',
+                menus: ['column', 'row', 'merge', 'table', 'cell', 'wrap', 'delete'],
+                toolbarTable: true,
+            },
+            keyboard: {
+                bindings: QuillTableBetter.keyboardBindings,
             },
         },
     });
@@ -156,7 +183,8 @@ window.initQuestionContentEditor = function initQuestionContentEditor(editorEl, 
     let isBooting = true;
 
     if (initial !== '') {
-        quill.root.innerHTML = resolveStorageUrlsInHtml(initial);
+        // Tables only load correctly through the clipboard converter + updateContents.
+        quill.updateContents(quill.clipboard.convert({ html: resolveStorageUrlsInHtml(initial) }), 'silent');
     }
 
     isBooting = false;

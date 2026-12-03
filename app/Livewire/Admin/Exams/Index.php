@@ -162,8 +162,13 @@ class Index extends Component
                 $exam = Exam::query()->create($data);
             }
 
-            if (! $exam->attempts()->exists()) {
-                $generator->assertSufficientQuestions($validated['difficulty'], $settings['edition_ids']);
+            // Each attempt keeps its own drawn questions, so editions may change on a
+            // running exam: only participants who start afterwards are affected.
+            $hasAttempts = $exam->attempts()->exists();
+            $difficultyForCheck = $hasAttempts ? ($existingSettings['difficulty'] ?? 'all') : $validated['difficulty'];
+            $generator->assertSufficientQuestions($difficultyForCheck, $settings['edition_ids']);
+
+            if (! $hasAttempts) {
 
                 $syncData = [];
                 foreach ($generator->generate($validated['difficulty'], $settings['edition_ids']) as $item) {

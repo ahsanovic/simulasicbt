@@ -17,6 +17,8 @@ class Testimonial extends Model
         'turning_point',
         'feature_tags',
         'is_anonymous',
+        'is_featured',
+        'featured_at',
     ];
 
     protected function casts(): array
@@ -25,6 +27,8 @@ class Testimonial extends Model
             'feature_tags' => 'array',
             'rating' => 'integer',
             'is_anonymous' => 'boolean',
+            'is_featured' => 'boolean',
+            'featured_at' => 'datetime',
             'hearts_count' => 'integer',
             'fires_count' => 'integer',
         ];

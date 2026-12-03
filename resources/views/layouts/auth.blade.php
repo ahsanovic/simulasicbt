@@ -2,111 +2,141 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     @include('partials.head', ['title' => $title ?? 'Masuk - Simulasi CBT'])
+    <style>
+        @keyframes auth-drift-a { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(6vw, 5vh, 0) scale(1.12); } }
+        @keyframes auth-drift-b { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(-7vw, -4vh, 0) scale(1.08); } }
+        @keyframes auth-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+        .auth-blob-a { animation: auth-drift-a 22s ease-in-out infinite; }
+        .auth-blob-b { animation: auth-drift-b 26s ease-in-out infinite; }
+        .auth-rise { animation: auth-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) both; }
+        .auth-rise-2 { animation-delay: 0.08s; }
+        .auth-rise-3 { animation-delay: 0.16s; }
+        @media (prefers-reduced-motion: reduce) {
+            .auth-blob-a, .auth-blob-b, .auth-rise { animation: none; }
+        }
+    </style>
 </head>
-<body class="min-h-screen bg-gradient-to-br from-slate-50 via-primary-50/30 to-indigo-50 antialiased">
-    <div class="flex min-h-screen">
-        <!-- LEFT LAYOUT: Enhanced design -->
-        <div class="relative hidden w-1/2 overflow-hidden lg:flex lg:flex-col lg:justify-between">
-            <!-- Main layered gradients and overlays -->
-            <div class="absolute inset-0 bg-gradient-to-br from-primary-700 via-indigo-800 to-primary-900"></div>
-            <!-- Decorative SVG pattern overlay -->
-            <div class="absolute inset-0 bg-[url('data:image/svg+xml,%3Csvg width=\'80\' height=\'80\' viewBox=\'0 0 80 80\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cg fill=\'none\' fill-rule=\'evenodd\'%3E%3Cg fill=\'%23ffffff\' fill-opacity=\'0.07\'%3E%3Ccircle cx=\'40\' cy=\'40\' r=\'40\'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E')] opacity-50"></div>
-            <!-- Subtle abstract colored shape top right -->
-            <div class="absolute -top-24 -right-24 w-72 h-72 bg-gradient-to-tr from-indigo-400 via-sky-300 to-primary-500 rounded-full mix-blend-overlay blur-3xl opacity-50"></div>
-            <!-- Subtle abstract colored shape bottom left -->
-            <div class="absolute -bottom-28 -left-24 w-60 h-60 bg-gradient-to-tl from-yellow-200 via-indigo-200 to-primary-300 rounded-full mix-blend-overlay blur-3xl opacity-40"></div>
-            
-            <!-- Content -->
-            <div class="relative z-10 flex flex-col h-full justify-between p-12">
-                <div>
-                    <div class="flex h-14 w-14 items-center justify-center rounded-3xl bg-white/30 backdrop-blur border-2 border-white border-opacity-25 shadow-lg shadow-primary-900/20">
-                        <svg class="h-8 w-8 text-white drop-shadow-lg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <defs>
-                                <linearGradient id="logoGradient" x1="0" x2="24" y1="0" y2="24" gradientUnits="userSpaceOnUse">
-                                    <stop stop-color="#facc15"/>
-                                    <stop offset="1" stop-color="#818cf8"/>
-                                </linearGradient>
-                            </defs>
-                            <path stroke="url(#logoGradient)" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
-                        </svg>
-                    </div>
-                    <h1 class="mt-10 text-4xl font-extrabold tracking-tight text-white drop-shadow">Simulasi CBT</h1>
-                    <h2 class="mt-4 text-2xl font-semibold tracking-tight text-indigo-100 drop-shadow">BKD Provinsi Jawa Timur</h2>
-                    <p class="mt-6 max-w-lg text-lg leading-relaxed text-primary-100/90 drop-shadow-md">
-                        Platform <span class="font-bold text-amber-200">ujian online</span> untuk persiapan SKD CPNS.<br />
-                        <span class="text-indigo-100/80">Nikmati pengalaman modern, interaktif, dan nyaman!</span>
-                    </p>
-                </div>
-                <!-- Feature chips -->
-                <div class="mt-8 grid w-full grid-cols-2 gap-2.5">
-                    <div class="flex items-center gap-2 rounded-xl border border-primary-200/20 bg-white/10 px-3 py-2.5 text-xs font-medium text-primary-100 shadow-sm backdrop-blur-sm">
-                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-yellow-300/15">
-                            <svg class="h-3.5 w-3.5 text-yellow-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/>
-                            </svg>
-                        </span>
-                        <span class="whitespace-nowrap">Kunci Jawaban & Pembahasan</span>
-                    </div>
-                    <div class="flex items-center gap-2 rounded-xl border border-primary-200/20 bg-white/10 px-3 py-2.5 text-xs font-medium text-primary-100 shadow-sm backdrop-blur-sm">
-                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-sky-300/15">
-                            <svg class="h-3.5 w-3.5 text-indigo-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                            </svg>
-                        </span>
-                        <span class="whitespace-nowrap">Waktu Ujian Real-Time</span>
-                    </div>
-                    <div class="flex items-center gap-2 rounded-xl border border-primary-200/20 bg-white/10 px-3 py-2.5 text-xs font-medium text-primary-100 shadow-sm backdrop-blur-sm">
-                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-pink-300/15">
-                            <svg class="h-3.5 w-3.5 text-pink-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
-                            </svg>
-                        </span>
-                        <span class="whitespace-nowrap">Simulasi Resmi</span>
-                    </div>
-                    <div class="flex items-center gap-2 rounded-xl border border-primary-200/20 bg-white/10 px-3 py-2.5 text-xs font-medium text-primary-100 shadow-sm backdrop-blur-sm">
-                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-indigo-300/15">
-                            <svg class="h-3.5 w-3.5 text-indigo-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z"/>
-                            </svg>
-                        </span>
-                        <span class="whitespace-nowrap">Evaluasi & Rapor Kesiapan CPNS Berbasis AI</span>
-                    </div>
-                </div>
-            </div>
-            <p class="relative z-10 p-8 text-xs text-primary-100/80 tracking-wide text-right font-semibold">
-                © {{ date('Y') }} BKD Provinsi Jawa Timur<br>
-                <span class="text-primary-200/60 font-normal">All rights reserved</span>
-            </p>
-        </div>
-        <!-- END: LEFT LAYOUT -->
-
-        <div class="flex w-full flex-col justify-center px-6 py-12 lg:w-1/2 lg:px-16">
-            <div class="mx-auto w-full max-w-md">
-                <div class="mb-8 lg:hidden">
-                    <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-primary-600 text-white">
-                        <x-ui.icon name="questions" class="h-5 w-5 text-white" />
-                    </div>
-                    <h1 class="mt-4 text-2xl font-bold text-slate-900">Simulasi CBT</h1>
-                    <p class="mt-1 text-sm text-slate-500">Masuk ke akun Anda</p>
-                </div>
-                <div class="mb-6 flex items-center justify-center gap-6 sm:gap-8">
-                    <img
-                        src="{{ asset('images/jatimlogo.png') }}"
-                        alt="Pemerintah Provinsi Jawa Timur"
-                        class="h-14 w-auto max-w-[42%] object-contain sm:h-16"
-                    >
-                    <img
-                        src="{{ asset('images/bkdlogo.png') }}"
-                        alt="BKD Provinsi Jawa Timur"
-                        class="h-14 w-auto max-w-[42%] object-contain sm:h-16"
-                    >
-                </div>
-                <div class="ui-card p-8 shadow-xl shadow-slate-200/60">
-                    {{ $slot }}
-                </div>
-            </div>
-        </div>
+<body class="relative min-h-screen overflow-x-hidden bg-[#f5f4fa] antialiased">
+    {{-- Soft aurora background --}}
+    <div aria-hidden="true" class="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+        <div class="auth-blob-a absolute -left-[10%] -top-[15%] h-[55vmax] w-[55vmax] rounded-full bg-[radial-gradient(circle,rgba(129,140,248,0.55),transparent_65%)] blur-3xl"></div>
+        <div class="auth-blob-b absolute -bottom-[20%] -right-[10%] h-[50vmax] w-[50vmax] rounded-full bg-[radial-gradient(circle,rgba(244,172,214,0.5),transparent_65%)] blur-3xl"></div>
+        <div class="auth-blob-a absolute left-[40%] top-[45%] h-[30vmax] w-[30vmax] rounded-full bg-[radial-gradient(circle,rgba(253,214,170,0.45),transparent_65%)] blur-3xl"></div>
+        <div class="absolute inset-0 opacity-[0.35] mix-blend-multiply" style="background-image:url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%22160%22%3E%3Cfilter id=%22n%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.8%22 numOctaves=%222%22 stitchTiles=%22stitch%22/%3E%3CfeColorMatrix values=%220 0 0 0 0.4 0 0 0 0 0.4 0 0 0 0 0.45 0 0 0 0.18 0%22/%3E%3C/filter%3E%3Crect width=%22100%25%22 height=%22100%25%22 filter=%22url(%23n)%22/%3E%3C/svg%3E')"></div>
     </div>
+
+    {{-- Mode Sedang Ujian: the testimonial panel gives way to the closure notice. --}}
+    @php
+        $locked = \App\Support\ExamLockdown::active();
+        $wall = $locked ? [] : app(\App\Services\TestimonialService::class)->featuredForLogin();
+        $reopensAt = $locked ? \App\Support\ExamLockdown::reopensAt() : null;
+        $hasAside = $locked || $wall !== [];
+    @endphp
+
+    <main @class([
+        'mx-auto grid min-h-screen w-full items-center gap-12 px-5 py-10',
+        'max-w-[26rem]' => ! $hasAside,
+        'max-w-6xl lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-20' => $hasAside,
+    ])>
+        <div class="w-full lg:order-2">
+            <header class="auth-rise">
+                <div class="flex items-center gap-3">
+                    <img src="{{ asset('images/jatimlogo.png') }}" alt="Pemerintah Provinsi Jawa Timur" class="h-9 w-auto object-contain">
+                    <img src="{{ asset('images/bkdlogo.png') }}" alt="BKD Provinsi Jawa Timur" class="h-9 w-auto object-contain">
+                </div>
+                @if ($locked)
+                    <p class="mt-9 text-sm font-medium text-slate-500">{{ \App\Support\ExamLockdown::BRAND }}</p>
+                    <h1 class="mt-2 text-balance text-[1.9rem] font-extrabold leading-[1.08] tracking-[-0.03em] text-slate-900 sm:text-[2.25rem]">Masuk Ujian</h1>
+                    <p class="mt-3 text-sm text-slate-500">Khusus peserta ujian dan admin.</p>
+                @else
+                    <p class="mt-9 text-sm font-medium text-slate-500">Dari BKD Provinsi Jawa Timur</p>
+                    <h1 class="mt-2 text-balance text-[1.9rem] font-extrabold leading-[1.08] tracking-[-0.03em] text-slate-900 sm:text-[2.25rem]">
+                        Platform Latihan Soal CASN Gratis
+                        <span class="text-slate-400">dari Pemprov Jatim untuk Semua.</span>
+                    </h1>
+                    <p class="mt-3 text-sm text-slate-500">Simulasi SKD, drill soal, dan rapor kesiapan berbasis AI. Tanpa biaya, tanpa syarat berbelit.</p>
+                @endif
+            </header>
+
+            <div class="auth-rise auth-rise-2 mt-8 rounded-[28px] border border-white/70 bg-white/65 p-6 shadow-[0_1px_0_rgba(255,255,255,0.8)_inset,0_24px_60px_-24px_rgba(79,70,229,0.25)] backdrop-blur-xl sm:p-7">
+                {{ $slot }}
+            </div>
+
+            <footer class="mt-8 text-center text-[11px] leading-relaxed text-slate-400 lg:text-left">
+                @unless ($locked)
+                    Kunci jawaban &amp; pembahasan · Waktu ujian real-time · Rapor berbasis AI<br>
+                @endunless
+                © {{ date('Y') }} BKD Provinsi Jawa Timur
+            </footer>
+        </div>
+
+        @if ($locked)
+            <section aria-label="Pemberitahuan ujian" class="auth-rise auth-rise-3 min-w-0 lg:order-1 lg:py-6">
+                <p class="inline-flex items-center gap-2 rounded-full bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-700 ring-1 ring-amber-600/15">
+                    <span class="relative flex h-2 w-2">
+                        <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75"></span>
+                        <span class="relative inline-flex h-2 w-2 rounded-full bg-amber-500"></span>
+                    </span>
+                    Sedang Berlangsung Ujian
+                </p>
+                <h2 class="mt-5 max-w-xl text-balance text-3xl font-extrabold leading-[1.05] tracking-[-0.03em] text-slate-900 sm:text-4xl">
+                    Latihan ditutup sementara <span class="text-slate-400">karena ada ujian.</span>
+                </h2>
+                <p class="mt-4 max-w-md text-sm leading-relaxed text-slate-600">
+                    Layanan sedang dipakai untuk pelaksanaan <span class="font-semibold text-slate-900">{{ \App\Support\ExamLockdown::BRAND }}</span>, jadi simulasi dan drill soal belum bisa dibuka.
+                </p>
+
+                <div class="mt-6 max-w-md rounded-3xl border border-white/70 bg-white/70 p-6 shadow-[0_18px_40px_-24px_rgba(79,70,229,0.3)] backdrop-blur-xl">
+                    <p class="text-xs font-semibold text-slate-500">Dibuka kembali</p>
+                    @if ($reopensAt)
+                        <p class="mt-1.5 text-2xl font-extrabold leading-tight tracking-[-0.02em] text-slate-900">
+                            {{ $reopensAt->locale('id')->translatedFormat('l, j F Y') }}
+                        </p>
+                        <p class="mt-0.5 text-2xl font-extrabold leading-tight tracking-[-0.02em] text-indigo-600">
+                            pukul {{ $reopensAt->format('H:i') }} WIB
+                        </p>
+                        @if ($reopensAt->isFuture())
+                            <p class="mt-3 text-xs text-slate-500">Sekitar {{ $reopensAt->locale('id')->diffForHumans(['parts' => 2, 'short' => false, 'syntax' => \Carbon\CarbonInterface::DIFF_ABSOLUTE]) }} lagi</p>
+                        @endif
+                    @else
+                        <p class="mt-1.5 text-2xl font-extrabold leading-tight tracking-[-0.02em] text-slate-900">Akan diumumkan kemudian</p>
+                    @endif
+                </div>
+
+                @if ($message = \App\Support\ExamLockdown::message())
+                    <p class="mt-4 max-w-md whitespace-pre-line rounded-2xl bg-white/60 px-4 py-3 text-sm text-slate-700 ring-1 ring-white/70">{{ $message }}</p>
+                @endif
+            </section>
+        @elseif ($wall !== [])
+            <section aria-label="Cerita peserta" class="auth-rise auth-rise-3 min-w-0 lg:order-1 lg:py-6">
+                <h2 class="max-w-xl text-balance text-3xl font-extrabold leading-[1.05] tracking-[-0.03em] text-slate-900 sm:text-4xl">
+                    Kata Mereka <span class="text-slate-400">dari Pejuang CASN</span>
+                </h2>
+
+                {{-- Mobile: swipeable strip. Desktop: two staggered columns. --}}
+                <ul class="-mx-5 mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-3 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:overflow-visible lg:px-0 lg:pb-0 [&::-webkit-scrollbar]:hidden">
+                    @foreach ($wall as $i => $item)
+                        <li @class([
+                            'w-[82%] shrink-0 snap-center rounded-3xl border border-white/70 bg-white/70 p-5 shadow-[0_18px_40px_-24px_rgba(79,70,229,0.3)] backdrop-blur-xl sm:w-[60%] lg:w-auto lg:shrink',
+                            'lg:mt-8' => $i % 2 === 1,
+                        ])>
+                            @if ($item['rating'])
+                                <x-star-rating :rating="$item['rating']" size="sm" />
+                            @endif
+                            <p class="mt-3 text-sm leading-relaxed text-slate-700">“{{ $item['story'] }}”</p>
+                            <div class="mt-4 flex items-center gap-3">
+                                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-900 text-[11px] font-bold text-white">{{ $item['initials'] }}</span>
+                                <div class="min-w-0">
+                                    <p class="truncate text-xs font-semibold text-slate-900">{{ $item['name'] }}</p>
+                                    <p class="truncate text-[11px] text-slate-400">{{ $item['subtitle'] }}</p>
+                                </div>
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+            </section>
+        @endif
+    </main>
     @livewireScripts
 </body>
 </html>

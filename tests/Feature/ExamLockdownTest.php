@@ -29,7 +29,7 @@ class ExamLockdownTest extends TestCase
     {
         $this->get(route('login'))
             ->assertOk()
-            ->assertSee('Selamat datang')
+            ->assertSee('Lanjutkan dengan Google')
             ->assertDontSee('Sedang Berlangsung Ujian');
 
         Livewire::test(ExamLogin::class)->assertRedirect(route('login'));
@@ -69,10 +69,10 @@ class ExamLockdownTest extends TestCase
             ->assertOk()
             ->assertSee('Sedang Berlangsung Ujian')
             ->assertSee('Ujian CBT BKD Provinsi Jawa Timur')
-            ->assertSee('2 Oktober 2026 pukul 15:00')
+            ->assertSeeText('2 Oktober 2026 pukul 15:00')
             ->assertSee('Ujian Seleksi Sesi 1–3')
             ->assertSee(route('ujian.login'))
-            ->assertDontSee('Selamat datang')
+            ->assertDontSee('Lanjutkan dengan Google')
             ->assertDontSee('Simulasi');
     }
 
@@ -195,7 +195,7 @@ class ExamLockdownTest extends TestCase
         $this->assertFalse(ExamLockdown::active());
 
         auth()->logout();
-        $this->get(route('login'))->assertSee('Selamat datang');
+        $this->get(route('login'))->assertSee('Lanjutkan dengan Google');
     }
 
     private function modeUjianParticipant(): User

@@ -174,7 +174,7 @@
 
                             <div class="prose prose-invert prose-sm mt-3 max-w-none text-white/90"
                                  x-show="['question', 'options', 'thinking', 'answer'].includes(stage)">
-                                <div x-html="currentQuestion.question_html"></div>
+                                <div class="prose-exam" x-html="currentQuestion.question_html"></div>
                             </div>
 
                             <div x-show="stage === 'thinking'" class="mt-6 flex flex-col items-center justify-center rounded-2xl bg-white/5 py-5 ring-1 ring-white/10">

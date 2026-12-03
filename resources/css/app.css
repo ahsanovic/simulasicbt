@@ -197,6 +197,26 @@ html.exam-protected.exam-unfocused [data-exam-content] {
 
     .prose-exam {
         @apply text-slate-800 leading-relaxed [&_img]:max-w-full [&_p]:mb-3;
+        @apply [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6;
+    }
+
+    /* Tables from the question editor: bordered, readable, scroll sideways on phones. */
+    .prose-exam table {
+        @apply my-4 block max-w-full overflow-x-auto border-collapse text-sm;
+    }
+
+    .prose-exam table td,
+    .prose-exam table th {
+        @apply min-w-[3rem] border border-slate-400 px-3 py-2 align-top;
+    }
+
+    .prose-exam table th {
+        @apply bg-slate-100 font-semibold;
+    }
+
+    .prose-exam table td > p,
+    .prose-exam table th > p {
+        @apply mb-0;
     }
 
     .prose-cheat-sheet {

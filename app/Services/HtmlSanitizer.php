@@ -12,9 +12,18 @@ class HtmlSanitizer
             return $html;
         }
 
-        $html = Purify::clean($html, [
-            'HTML.Allowed' => 'p,br,strong,b,em,i,u,h1,h2,h3,ol,ul,li,a[href|title|target],img[src|alt|width|height|class]',
-        ]);
+        // Purify::config() is what applies a custom config; extra arguments to
+        // Purify::clean() are ignored. This list is the package default (what has
+        // always been enforced) plus the table markup the question editor writes.
+        $html = Purify::config([
+            'HTML.Allowed' => 'h1,h2,h3,h4,h5,h6,b,u,strong,i,em,s,del,a[href|title],ul,ol,li,p[style],br,span,'
+                .'img[width|height|alt|src],blockquote,'
+                .'table[style|width],colgroup[span],col[width|span|style],thead,tbody,tfoot,'
+                .'tr[style],th[colspan|rowspan|style|scope],td[colspan|rowspan|style]',
+            'CSS.AllowedProperties' => 'font,font-size,font-weight,font-style,font-family,text-decoration,padding-left,'
+                .'color,background-color,text-align,'
+                .'width,height,vertical-align,border,border-width,border-style,border-color,border-collapse',
+        ])->clean($html);
 
         return $this->normalizeStorageUrls($html);
     }

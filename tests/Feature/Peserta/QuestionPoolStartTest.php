@@ -158,7 +158,10 @@ class QuestionPoolStartTest extends TestCase
         $queries = collect(DB::getQueryLog())->pluck('query');
         DB::disableQueryLog();
 
-        $this->assertTrue($queries->contains(fn (string $sql) => preg_match('/rand(om)?\(\)/i', $sql) === 1));
+        // The fallback reads the bank (id + material + difficulty) from the database for each subject;
+        // the draw itself happens in PHP, not with ORDER BY RAND().
+        $bankReads = $queries->filter(fn (string $sql) => str_contains($sql, '"material_id"') && str_contains($sql, '"difficulty"') && str_contains($sql, 'from "questions"'));
+        $this->assertGreaterThanOrEqual(3, $bankReads->count());
         $this->assertSame(110, $attempt->answers()->count());
     }
 

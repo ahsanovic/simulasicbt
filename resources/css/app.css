@@ -61,6 +61,43 @@
     .qnav-empty {
         @apply bg-rose-500 hover:bg-rose-600;
     }
+
+    /* Minimal exam room navigator (simulasi). a = answered, e = empty, m = marked (amber dot), c = current. */
+    .qm {
+        @apply relative flex h-11 items-center justify-center rounded-lg border text-sm font-medium tabular-nums transition-colors xl:h-9;
+    }
+
+    .qm-a {
+        @apply border-primary-600 bg-primary-600 text-white hover:bg-primary-500;
+    }
+
+    .qm-e {
+        @apply border-slate-300 bg-white text-slate-500 hover:border-primary-400 hover:text-primary-700;
+    }
+
+    .qm-m::after {
+        content: '';
+        @apply absolute right-[3px] top-[3px] h-1.5 w-1.5 rounded-full bg-amber-500 ring-1 ring-white;
+    }
+
+    .qm-c {
+        @apply ring-2 ring-primary-500 ring-offset-2;
+    }
+
+    .qm-c.qm-e {
+        @apply border-primary-300 text-primary-700;
+    }
+
+    /* Phones and tablets: no page scrollbar in the minimal exam room (scrolling still works). */
+    @media (max-width: 1279px) {
+        html:has(.exam-minimal) {
+            scrollbar-width: none;
+        }
+
+        html:has(.exam-minimal)::-webkit-scrollbar {
+            display: none;
+        }
+    }
 }
 
 /* Mode Ujian content protection (see resources/js/exam-content-protection.js). */

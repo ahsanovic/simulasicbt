@@ -11,17 +11,27 @@
         .auth-rise { animation: auth-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) both; }
         .auth-rise-2 { animation-delay: 0.08s; }
         .auth-rise-3 { animation-delay: 0.16s; }
+        /* Phones: while a testimonial card slides across the swipeable strip its text drifts a little inside it. */
+        @keyframes wall-shift { from { transform: translateX(10px); } to { transform: translateX(-10px); } }
+        @supports (animation-timeline: view()) {
+            @media (max-width: 1023.98px) {
+                .wall-card-inner { animation: wall-shift linear both; animation-timeline: view(inline); animation-range: cover; }
+            }
+        }
         @media (prefers-reduced-motion: reduce) {
-            .auth-blob-a, .auth-blob-b, .auth-rise { animation: none; }
+            .auth-blob-a, .auth-blob-b, .auth-rise, .wall-card-inner { animation: none; }
         }
     </style>
 </head>
-<body class="relative min-h-screen overflow-x-hidden bg-[#f5f4fa] antialiased">
+<body x-data="loginParallax" class="relative min-h-screen overflow-x-hidden bg-[#f5f4fa] antialiased">
     {{-- Soft aurora background --}}
     <div aria-hidden="true" class="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div class="auth-blob-a absolute -left-[10%] -top-[15%] h-[55vmax] w-[55vmax] rounded-full bg-[radial-gradient(circle,rgba(129,140,248,0.55),transparent_65%)] blur-3xl"></div>
-        <div class="auth-blob-b absolute -bottom-[20%] -right-[10%] h-[50vmax] w-[50vmax] rounded-full bg-[radial-gradient(circle,rgba(244,172,214,0.5),transparent_65%)] blur-3xl"></div>
-        <div class="auth-blob-a absolute left-[40%] top-[45%] h-[30vmax] w-[30vmax] rounded-full bg-[radial-gradient(circle,rgba(253,214,170,0.45),transparent_65%)] blur-3xl"></div>
+        {{-- Farthest layer: moves with the pointer, opposite to the cards (see resources/js/login-parallax.js). --}}
+        <div data-depth="-2.4" class="absolute inset-0">
+            <div class="auth-blob-a absolute -left-[10%] -top-[15%] h-[55vmax] w-[55vmax] rounded-full bg-[radial-gradient(circle,rgba(129,140,248,0.55),transparent_65%)] blur-3xl"></div>
+            <div class="auth-blob-b absolute -bottom-[20%] -right-[10%] h-[50vmax] w-[50vmax] rounded-full bg-[radial-gradient(circle,rgba(244,172,214,0.5),transparent_65%)] blur-3xl"></div>
+            <div class="auth-blob-a absolute left-[40%] top-[45%] h-[30vmax] w-[30vmax] rounded-full bg-[radial-gradient(circle,rgba(253,214,170,0.45),transparent_65%)] blur-3xl"></div>
+        </div>
         <div class="absolute inset-0 opacity-[0.35] mix-blend-multiply" style="background-image:url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%22160%22%3E%3Cfilter id=%22n%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.8%22 numOctaves=%222%22 stitchTiles=%22stitch%22/%3E%3CfeColorMatrix values=%220 0 0 0 0.4 0 0 0 0 0.4 0 0 0 0 0.45 0 0 0 0.18 0%22/%3E%3C/filter%3E%3Crect width=%22100%25%22 height=%22100%25%22 filter=%22url(%23n)%22/%3E%3C/svg%3E')"></div>
     </div>
 
@@ -109,26 +119,30 @@
             </section>
         @elseif ($wall !== [])
             <section aria-label="Cerita peserta" class="auth-rise auth-rise-3 min-w-0 lg:order-1 lg:py-6">
-                <h2 class="max-w-xl text-balance text-3xl font-extrabold leading-[1.05] tracking-[-0.03em] text-slate-900 sm:text-4xl">
+                <h2 data-depth="0.3" class="max-w-xl text-balance text-3xl font-extrabold leading-[1.05] tracking-[-0.03em] text-slate-900 sm:text-4xl">
                     Kata Mereka <span class="text-slate-400">dari Pejuang CASN</span>
                 </h2>
 
                 {{-- Mobile: swipeable strip. Desktop: two staggered columns. --}}
                 <ul class="-mx-5 mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-3 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:overflow-visible lg:px-0 lg:pb-0 [&::-webkit-scrollbar]:hidden">
+                    {{-- Desktop pointer depth per card: nearer cards (bigger number) travel farther. --}}
+                    @php $depths = [0.7, 1.1, 0.9, 1.4, 0.6, 1.2]; @endphp
                     @foreach ($wall as $i => $item)
-                        <li @class([
+                        <li data-depth="{{ $depths[$i % count($depths)] }}" @class([
                             'w-[82%] shrink-0 snap-center rounded-3xl border border-white/70 bg-white/70 p-5 shadow-[0_18px_40px_-24px_rgba(79,70,229,0.3)] backdrop-blur-xl sm:w-[60%] lg:w-auto lg:shrink',
                             'lg:mt-8' => $i % 2 === 1,
                         ])>
-                            @if ($item['rating'])
-                                <x-star-rating :rating="$item['rating']" size="sm" />
-                            @endif
-                            <p class="mt-3 text-sm leading-relaxed text-slate-700">“{{ $item['story'] }}”</p>
-                            <div class="mt-4 flex items-center gap-3">
-                                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-900 text-[11px] font-bold text-white">{{ $item['initials'] }}</span>
-                                <div class="min-w-0">
-                                    <p class="truncate text-xs font-semibold text-slate-900">{{ $item['name'] }}</p>
-                                    <p class="truncate text-[11px] text-slate-400">{{ $item['subtitle'] }}</p>
+                            <div class="wall-card-inner">
+                                @if ($item['rating'])
+                                    <x-star-rating :rating="$item['rating']" size="sm" />
+                                @endif
+                                <p class="mt-3 text-sm leading-relaxed text-slate-700">“{{ $item['story'] }}”</p>
+                                <div class="mt-4 flex items-center gap-3">
+                                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-900 text-[11px] font-bold text-white">{{ $item['initials'] }}</span>
+                                    <div class="min-w-0">
+                                        <p class="truncate text-xs font-semibold text-slate-900">{{ $item['name'] }}</p>
+                                        <p class="truncate text-[11px] text-slate-400">{{ $item['subtitle'] }}</p>
+                                    </div>
                                 </div>
                             </div>
                         </li>

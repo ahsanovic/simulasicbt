@@ -46,8 +46,9 @@ class SkbExamService
 
         $questionCount = (int) $event->skb_question_count;
         $editionId = $event->edition_id;
-        $questionIds = collect($this->pickQuestionsFromPool($participant->jabatan_skb_id, $questionCount, $editionId)
-            ?? $this->activeQuestions($participant->jabatan_skb_id, $editionId)->inRandomOrder()->limit($questionCount)->pluck('id')->all());
+        $seen = $this->seenQuestionIds((int) $participant->user_id, $participant->jabatan_skb_id);
+        $questionIds = collect($this->pickQuestionsFromPool($participant->jabatan_skb_id, $questionCount, $editionId, $seen)
+            ?? $this->pickQuestionsFromDatabase($participant->jabatan_skb_id, $questionCount, $editionId, $seen));
 
         if ($questionIds->count() < $questionCount) {
             throw ValidationException::withMessages([
@@ -92,7 +93,7 @@ class SkbExamService
      *
      * @return list<int>|null
      */
-    private function pickQuestionsFromPool(int $jabatanSkbId, int $count, ?int $editionId): ?array
+    private function pickQuestionsFromPool(int $jabatanSkbId, int $count, ?int $editionId, array $seen = []): ?array
     {
         $pool = QuestionPool::ids('skb', $jabatanSkbId.':e'.($editionId ?? 'all'), fn () => $this->activeQuestions($jabatanSkbId, $editionId)->pluck('id')->all());
 
@@ -100,7 +101,8 @@ class SkbExamService
             return null;
         }
 
-        $picked = QuestionPool::sample($pool, $count);
+        // One group: no sub-materi on SKB questions; only the seen questions are put last.
+        $picked = QuestionPool::sampleBalanced(array_fill_keys($pool, 'all'), $count, $seen);
 
         if ($this->activeQuestions($jabatanSkbId, $editionId)->whereKey($picked)->count() !== count($picked)) {
             QuestionPool::bust('skb'); // changed without model events (bulk update)
@@ -109,6 +111,35 @@ class SkbExamService
         }
 
         return $picked;
+    }
+
+    /**
+     * @param  list<int>  $seen
+     * @return list<int>
+     */
+    private function pickQuestionsFromDatabase(int $jabatanSkbId, int $count, ?int $editionId, array $seen): array
+    {
+        $ids = $this->activeQuestions($jabatanSkbId, $editionId)->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        return QuestionPool::sampleBalanced(array_fill_keys($ids, 'all'), $count, $seen);
+    }
+
+    /**
+     * SKB questions this user already got for the jabatan in a finished attempt.
+     *
+     * @return list<int>
+     */
+    private function seenQuestionIds(int $userId, int $jabatanSkbId): array
+    {
+        return SkbExamAnswer::query()
+            ->join('skb_exam_attempts', 'skb_exam_attempts.id', '=', 'skb_exam_answers.skb_exam_attempt_id')
+            ->where('skb_exam_attempts.user_id', $userId)
+            ->where('skb_exam_attempts.jabatan_skb_id', $jabatanSkbId)
+            ->whereIn('skb_exam_attempts.status', [ExamAttemptStatus::Submitted, ExamAttemptStatus::Expired])
+            ->distinct()
+            ->pluck('skb_exam_answers.skb_question_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
     }
 
     private function activeQuestions(int $jabatanSkbId, ?int $editionId = null)

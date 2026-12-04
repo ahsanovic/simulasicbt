@@ -58,4 +58,32 @@ class DrillEditionTest extends TestCase
 
         $this->assertEqualsCanonicalizing($new->all(), $ids);
     }
+
+    public function test_mixed_mode_weak_picks_are_not_always_the_first_ones(): void
+    {
+        $subject = Subject::query()->create(['code' => SubjectCode::Tiu, 'name' => 'TIU', 'slug' => 'tiu', 'sort_order' => 2]);
+        $material = Material::query()->create(['subject_id' => $subject->id, 'slug' => 'tiu-materi', 'name' => 'Materi TIU', 'sort_order' => 1]);
+        $user = User::factory()->create();
+        $exam = Exam::query()->create(['slug' => 'paket', 'title' => 'Paket', 'duration_minutes' => 120, 'status' => ExamStatus::Published, 'settings' => ['difficulty' => 'all']]);
+        $attempt = \App\Models\ExamAttempt::query()->create([
+            'exam_id' => $exam->id, 'user_id' => $user->id, 'started_at' => now(), 'expires_at' => now()->addHour(),
+            'status' => \App\Enums\ExamAttemptStatus::Submitted,
+        ]);
+
+        $weak = collect(range(1, 30))->map(function ($i) use ($subject, $material, $attempt) {
+            $question = Question::query()->create(['subject_id' => $subject->id, 'material_id' => $material->id, 'content' => "Lemah {$i}", 'difficulty' => 'easy', 'is_active' => true]);
+            $option = $question->options()->create(['label' => 'A', 'content' => 'x', 'is_correct' => false, 'sort_order' => 1]);
+            \App\Models\ExamAnswer::query()->create(['exam_attempt_id' => $attempt->id, 'question_id' => $question->id, 'sort_order' => $i, 'selected_option_id' => $option->id]);
+
+            return $question->id;
+        });
+
+        $seen = [];
+        for ($run = 0; $run < 20; $run++) {
+            $ids = (new DrillQuestionGeneratorService)->generate(new DrillConfig(SubjectCode::Tiu, [$material->id], DrillFocusMode::Mixed, 10, 30), $user);
+            $seen = array_merge($seen, array_intersect($ids, $weak->all()));
+        }
+
+        $this->assertGreaterThan(7, count(array_unique($seen)));
+    }
 }

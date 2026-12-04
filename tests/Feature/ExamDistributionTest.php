@@ -14,6 +14,7 @@ use App\Models\Subject;
 use App\Models\User;
 use App\Services\ExamQuestionGeneratorService;
 use App\Services\SeenQuestionService;
+use App\Support\TiuQuota;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -113,6 +114,34 @@ class ExamDistributionTest extends TestCase
         $subjects = $ids->map(fn ($id) => Question::query()->with('subject')->find($id)->subject->code->value)->all();
 
         $this->assertSame(array_merge(array_fill(0, 30, 'twk'), array_fill(0, 35, 'tiu'), array_fill(0, 45, 'tkp')), $subjects);
+    }
+
+    public function test_tiu_block_has_fixed_quota_per_submateri_in_the_agreed_order(): void
+    {
+        $slugs = array_keys(TiuQuota::SLUGS);
+        $this->seedBank(['twk' => [40], 'tiu' => array_fill(0, 10, 12), 'tkp' => [60]]);
+
+        // give the seeded TIU materials the real slugs, in creation order
+        $materials = Material::query()->whereHas('subject', fn ($q) => $q->where('code', 'tiu'))->orderBy('id')->get();
+        foreach ($materials as $i => $material) {
+            $material->update(['slug' => $slugs[$i]]);
+        }
+        $slugOf = $materials->pluck('slug', 'id');
+
+        $expected = [];
+        foreach (TiuQuota::SLUGS as $slug => $n) {
+            $expected = array_merge($expected, array_fill(0, $n, $slug));
+        }
+
+        foreach ([true, false] as $pool) {
+            config(['exam.question_pool' => $pool]);
+
+            $ids = app(ExamQuestionGeneratorService::class)->generate()->pluck('id');
+            $tiu = $ids->slice(30, 35)->map(fn ($id) => $slugOf[$this->materialOf($id)])->values()->all();
+
+            $this->assertSame($expected, $tiu);
+            $this->assertCount(110, $ids->unique());
+        }
     }
 
     public function test_seen_questions_come_from_finished_full_attempts_only(): void

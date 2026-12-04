@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Enums\SubjectCode;
+use App\Models\Material;
 use App\Models\Question;
 use App\Support\QuestionPool;
+use App\Support\TiuQuota;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
@@ -117,7 +119,7 @@ class ExamQuestionGeneratorService
                 return null; // the database path gives the exact "bank too small" answer
             }
 
-            $picked[] = QuestionPool::sampleBalanced($pool, $required, $avoidIds);
+            $picked[] = $this->drawBlock($code, $pool, $required, $avoidIds);
         }
 
         // Every pick must still be active, of the requested difficulty and of
@@ -170,7 +172,7 @@ class ExamQuestionGeneratorService
                 ]);
             }
 
-            $picked[] = QuestionPool::sampleBalanced($groups, $required, $avoidIds);
+            $picked[] = $this->drawBlock($code, $groups, $required, $avoidIds);
         }
 
         return $picked;
@@ -191,6 +193,29 @@ class ExamQuestionGeneratorService
         }
 
         return $map;
+    }
+
+    /**
+     * One subject block. TIU has a fixed number of questions per sub-materi, in
+     * a fixed order; TWK and TKP are spread over the bank in proportion.
+     *
+     * @param  array<int, string>  $groups
+     * @param  list<int>  $avoidIds
+     * @return list<int>
+     */
+    private function drawBlock(SubjectCode $code, array $groups, int $required, array $avoidIds): array
+    {
+        if ($code !== SubjectCode::Tiu) {
+            return QuestionPool::sampleBalanced($groups, $required, $avoidIds);
+        }
+
+        $slugs = Material::query()
+            ->join('subjects', 'subjects.id', '=', 'materials.subject_id')
+            ->where('subjects.code', SubjectCode::Tiu->value)
+            ->pluck('materials.slug', 'materials.id')
+            ->all();
+
+        return TiuQuota::pick($groups, $slugs, $required, $avoidIds);
     }
 
     private function insufficientMessage(SubjectCode $code, int $available, int $required): string

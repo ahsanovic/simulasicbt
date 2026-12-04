@@ -39,6 +39,32 @@ class SystemHealthPageTest extends TestCase
             ->assertSee('Jalankan Pemeriksaan');
     }
 
+    public function test_warm_button_queues_the_job_and_shows_the_result(): void
+    {
+        config(['queue.default' => 'sync']);
+        $page = Livewire::actingAs($this->admin())->test(Index::class)
+            ->assertSee('Panaskan Cache Soal')
+            ->assertSee('Belum pernah dijalankan');
+
+        // Sync queue: the job finishes inside the click.
+        $page->call('warmCache');
+
+        $status = \App\Jobs\WarmExamQuestionCacheJob::status();
+        $this->assertSame('done', $status['state']);
+        $page->assertSee('soal SKD dan');
+    }
+
+    public function test_warm_button_does_not_queue_twice_while_running_and_recovers_when_stuck(): void
+    {
+        Queue::fake();
+        $page = Livewire::actingAs($this->admin())->test(Index::class)->call('warmCache')->call('warmCache');
+
+        Queue::assertPushed(\App\Jobs\WarmExamQuestionCacheJob::class, 1);
+
+        $this->travel(21)->minutes();
+        $page->call('$refresh')->assertSee('Job tidak selesai dalam 20 menit');
+    }
+
     public function test_running_the_checks_waits_for_the_worker_then_saves_a_report(): void
     {
         config(['queue.default' => 'sync']); // the probe job runs at once

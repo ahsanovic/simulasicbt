@@ -49,6 +49,37 @@
         </div>
     @endisland
 
+    @php($warm = $this->warmStatus)
+    <div class="ui-card mb-8 p-6" @if (($warm['state'] ?? null) === 'running') wire:poll.3s @endif>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0">
+                <h2 class="text-lg font-semibold text-slate-900">Panaskan cache soal</h2>
+                <p class="mt-1 text-sm text-slate-500">Jalankan 10–30 menit sebelum ujian dimulai, agar ratusan peserta tidak memuat soal yang sama dari database sekaligus. Hanya membaca bank soal, aman dijalankan kapan saja.</p>
+            </div>
+            <button type="button" wire:click="warmCache" wire:confirm="Panaskan cache soal SKD dan SKB sekarang?" wire:loading.attr="disabled" wire:target="warmCache" @disabled(($warm['state'] ?? null) === 'running') class="ui-btn-secondary shrink-0">
+                <x-ui.icon name="refresh" class="h-4 w-4" />
+                {{ ($warm['state'] ?? null) === 'running' ? 'Memanaskan…' : 'Panaskan Cache Soal' }}
+            </button>
+        </div>
+
+        @if ($warm === null)
+            <p class="mt-3 text-sm text-slate-500">Belum pernah dijalankan dari halaman ini.</p>
+        @elseif ($warm['state'] === 'running')
+            <p class="mt-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">Worker queue sedang memuat soal ke cache…</p>
+        @elseif ($warm['state'] === 'failed')
+            <p class="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">Gagal: {{ $warm['error'] ?? 'tidak diketahui' }}</p>
+        @else
+            @php($age = now()->getTimestamp() - $warm['finished_at'])
+            <p class="mt-3 rounded-xl border px-4 py-3 text-sm {{ $age > \App\Support\ExamQuestionCache::WARM_TTL_SECONDS ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800' }}">
+                {{ $warm['skd'] }} soal SKD dan {{ $warm['skb'] }} soal SKB ter-cache ({{ $warm['seconds'] }} detik) ·
+                {{ \Carbon\Carbon::createFromTimestamp($warm['finished_at'])->diffForHumans() }}
+                @if ($age > \App\Support\ExamQuestionCache::WARM_TTL_SECONDS)
+                    · <strong>sudah lewat {{ \App\Support\ExamQuestionCache::WARM_TTL_SECONDS / 3600 }} jam, panaskan ulang</strong>
+                @endif
+            </p>
+        @endif
+    </div>
+
     <div class="ui-card mb-8 p-6">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 class="text-lg font-semibold text-slate-900">Hasil pemeriksaan</h2>

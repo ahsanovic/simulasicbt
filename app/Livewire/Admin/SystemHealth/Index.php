@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin\SystemHealth;
 
+use App\Jobs\WarmExamQuestionCacheJob;
 use App\Models\SystemHealthLog;
 use App\Support\SystemHealth;
 use Illuminate\Support\Facades\Auth;
@@ -49,6 +50,30 @@ class Index extends Component
         if ($this->probeToken === null) {
             $this->saveLog();
         }
+    }
+
+    public function warmCache(): void
+    {
+        if ((WarmExamQuestionCacheJob::status()['state'] ?? null) === 'running') {
+            return;
+        }
+
+        WarmExamQuestionCacheJob::markQueued();
+        WarmExamQuestionCacheJob::dispatch();
+        unset($this->warmStatus);
+    }
+
+    #[Computed]
+    public function warmStatus(): ?array
+    {
+        $status = WarmExamQuestionCacheJob::status();
+
+        // A job that never ran (worker down) must not leave the button locked forever.
+        if (($status['state'] ?? null) === 'running' && now()->getTimestamp() - $status['started_at'] > 20 * 60) {
+            return ['state' => 'failed', 'error' => 'Job tidak selesai dalam 20 menit. Periksa worker queue.', 'finished_at' => $status['started_at']];
+        }
+
+        return $status;
     }
 
     public function checkWorkerProbe(): void

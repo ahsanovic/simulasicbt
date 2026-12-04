@@ -26,7 +26,21 @@
  *   --password   password of the loadtest_ accounts                  (loadtest123)
  *   --submit     also click "Selesai Ujian" at the end               (off)
  *   --start      first account number                                (1)
+ *   --abort-error-pct  stop everything when failed actions exceed this %   (off)
+ *                      (checked every 10 s, after at least 200 actions)
+ *   --abort-p95-ms     stop everything when the p95 of "simpan & lanjutkan"
+ *                      and "kirim PIN" over the last 30 s exceeds this     (off)
+ *   --barrier    with --submit: everybody waits until all answers are done,
+ *                then "Selesai Ujian" is sent at the same moment (the
+ *                time-up burst)                                          (off)
+ *   --out        write the final summary as JSON to this file            (off)
+ *
+ * Exit code 2 = stopped by an abort rule. The report also shows how late this
+ * machine's own event loop runs: above ~200 ms the laptop, not the server, is
+ * the bottleneck and the numbers cannot be trusted.
  */
+
+import { writeFileSync } from 'node:fs';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => {
     const [k, ...v] = a.replace(/^--/, '').split('=');
@@ -44,9 +58,18 @@ const POLL = Number(args.poll || 30);
 const PASSWORD = String(args.password || 'loadtest123');
 const SUBMIT = Boolean(args.submit);
 const START = Number(args.start || 1);
+const ABORT_ERROR_PCT = args['abort-error-pct'] !== undefined ? Number(args['abort-error-pct']) : null;
+const ABORT_P95_MS = args['abort-p95-ms'] !== undefined ? Number(args['abort-p95-ms']) : null;
+const BARRIER = Boolean(args.barrier);
+const OUT = typeof args.out === 'string' ? args.out : null;
 
 if (!BASE || !PIN) {
     console.error('Wajib: --base=<url aplikasi> --pin=<PIN sesi>. Lihat komentar di atas file.');
+    process.exit(1);
+}
+
+if (BARRIER && !SUBMIT) {
+    console.error('--barrier hanya berarti bersama --submit.');
     process.exit(1);
 }
 
@@ -63,20 +86,100 @@ let finished = 0;
 let failedUsers = 0;
 const startedAt = Date.now();
 
-function report(final = false) {
-    const secs = ((Date.now() - startedAt) / 1000).toFixed(0);
-    const lines = [`\n[${secs}s] peserta selesai ${finished}/${USERS}, gagal ${failedUsers}`];
-    lines.push('aksi                     n     ok   gagal   p50    p95    p99    max (ms)');
+// How late this machine's own timers fire: the laptop-saturation meter.
+const lags = [];
+let lastTick = performance.now();
+const lagTimer = setInterval(() => {
+    const now = performance.now();
+    lags.push(Math.max(0, now - lastTick - 100));
+    lastTick = now;
+    if (lags.length > 20000) lags.splice(0, 10000);
+}, 100);
+
+// Recent timings of the actions the p95 abort rule watches: [timestamp, ms].
+const WATCHED = new Set(['simpan & lanjutkan', 'kirim PIN (mulai ujian)']);
+const recent = [];
+let abortReason = null;
+
+function observe(action, m, ms) {
+    m.ms.push(ms);
+    if (WATCHED.has(action)) recent.push([Date.now(), ms]);
+}
+
+/** Returns why the run must stop now, or null. */
+function abortCheck() {
+    if (ABORT_ERROR_PCT !== null) {
+        let ok = 0;
+        let fail = 0;
+        for (const m of metrics.values()) {
+            ok += m.ok;
+            fail += m.fail;
+        }
+        const rate = (fail / Math.max(1, ok + fail)) * 100;
+        if (ok + fail >= 200 && rate > ABORT_ERROR_PCT) return `error ${rate.toFixed(1)}% > ${ABORT_ERROR_PCT}%`;
+    }
+    if (ABORT_P95_MS !== null) {
+        const cutoff = Date.now() - 30000;
+        while (recent.length && recent[0][0] < cutoff) recent.shift();
+        const s = recent.map((r) => r[1]).sort((a, b) => a - b);
+        if (s.length >= 30 && pct(s, 95) > ABORT_P95_MS) return `p95 ${pct(s, 95)} ms > ${ABORT_P95_MS} ms (30 detik terakhir)`;
+    }
+    return null;
+}
+
+function summarize() {
+    const actions = {};
     for (const [action, m] of metrics) {
         const s = [...m.ms].sort((a, b) => a - b);
-        lines.push(`${action.padEnd(22)} ${String(s.length).padStart(5)} ${String(m.ok).padStart(6)} ${String(m.fail).padStart(6)} ${String(pct(s, 50)).padStart(6)} ${String(pct(s, 95)).padStart(6)} ${String(pct(s, 99)).padStart(6)} ${String(s.at(-1) || 0).padStart(6)}`);
+        actions[action] = { n: s.length, ok: m.ok, fail: m.fail, p50: pct(s, 50), p95: pct(s, 95), p99: pct(s, 99), max: s.at(-1) || 0 };
     }
-    if (final && errors.size) {
+    const lag = [...lags].sort((a, b) => a - b);
+
+    return {
+        users: USERS,
+        seconds: Math.round((Date.now() - startedAt) / 1000),
+        finished,
+        failedUsers,
+        actions,
+        errors: [...errors].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([message, n]) => ({ message, n })),
+        laptopLagMs: { p95: Math.round(pct(lag, 95)), max: Math.round(lag.at(-1) || 0) },
+        aborted: abortReason,
+    };
+}
+
+function report(final = false) {
+    const sum = summarize();
+    const lines = [`\n[${sum.seconds}s] peserta selesai ${finished}/${USERS}, gagal ${failedUsers}`];
+    lines.push('aksi                     n     ok   gagal   p50    p95    p99    max (ms)');
+    for (const [action, a] of Object.entries(sum.actions)) {
+        lines.push(`${action.padEnd(22)} ${String(a.n).padStart(5)} ${String(a.ok).padStart(6)} ${String(a.fail).padStart(6)} ${String(a.p50).padStart(6)} ${String(a.p95).padStart(6)} ${String(a.p99).padStart(6)} ${String(a.max).padStart(6)}`);
+    }
+    lines.push(`laptop (event loop lag)  p95 ${sum.laptopLagMs.p95} ms, max ${sum.laptopLagMs.max} ms${sum.laptopLagMs.p95 > 200 ? '  <-- LAPTOP JENUH, hasil tidak valid' : ''}`);
+    if (final && sum.errors.length) {
         lines.push('\nerror teratas:');
-        [...errors].sort((a, b) => b[1] - a[1]).slice(0, 10).forEach(([m, n]) => lines.push(`  ${n}x ${m}`));
+        sum.errors.forEach(({ message, n }) => lines.push(`  ${n}x ${message}`));
     }
+    if (final && abortReason) lines.push(`\nBERHENTI oleh aturan: ${abortReason}`);
     console.log(lines.join('\n'));
 }
+
+function finish(code) {
+    clearInterval(ticker);
+    clearInterval(watcher);
+    clearInterval(lagTimer);
+    report(true);
+    if (OUT) writeFileSync(OUT, JSON.stringify(summarize(), null, 2));
+    process.exit(code);
+}
+
+// Barrier: with --barrier every participant waits after the last answer until
+// all participants still alive have arrived, then they all submit at once.
+let alive = USERS;
+let waiting = 0;
+let releaseGate;
+const gate = new Promise((resolve) => { releaseGate = resolve; });
+const gateCheck = () => { if (waiting >= alive) releaseGate(); };
+const arrive = () => { waiting++; gateCheck(); return gate; };
 
 // ---------------------------------------------------------------- http
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -163,7 +266,7 @@ async function wire(client, state, action, { updates = {}, calls = [], seq = nul
             }),
         }, timeoutMs);
         const body = await res.text();
-        m.ms.push(Date.now() - t0);
+        observe(action, m, Date.now() - t0);
         if (res.status !== 200) {
             m.fail++;
             throw new Error(`${action} -> HTTP ${res.status}`);
@@ -175,7 +278,7 @@ async function wire(client, state, action, { updates = {}, calls = [], seq = nul
         return component;
     } catch (e) {
         if (e.name === 'AbortError') {
-            m.ms.push(Date.now() - t0);
+            observe(action, m, Date.now() - t0);
             m.fail++;
             throw new Error(`${action} -> timeout`);
         }
@@ -253,6 +356,8 @@ async function participant(n) {
         if (!saved) throw new Error('simpan gagal 3x berturut-turut');
     }
 
+    if (BARRIER) await arrive();
+
     if (SUBMIT) {
         await exclusive(() => wire(client, state, 'selesai ujian', { calls: [['submitExam']], seq: key ? ++seq : null, timeoutMs: 30000 }));
     }
@@ -264,6 +369,14 @@ async function participant(n) {
 // ---------------------------------------------------------------- run
 console.log(`Uji beban: ${USERS} peserta, fase ${PHASE.toUpperCase()}, ${QUESTIONS} jawaban/peserta, jeda ${THINK_MIN}-${THINK_MAX} dtk, ramp ${RAMP} dtk -> ${BASE}`);
 const ticker = setInterval(() => report(false), 30000);
+const watcher = setInterval(() => {
+    const reason = abortCheck();
+    if (reason) {
+        abortReason = reason;
+        console.log(`\n!!! BERHENTI: ${reason}`);
+        finish(2);
+    }
+}, 10000);
 
 await Promise.all(Array.from({ length: USERS }, (_, i) => (async () => {
     await sleep((RAMP * 1000 * i) / USERS);
@@ -273,8 +386,9 @@ await Promise.all(Array.from({ length: USERS }, (_, i) => (async () => {
     } catch (e) {
         failedUsers++;
         recordError(e.message);
+        alive--; // a failed participant must not hold the barrier
+        gateCheck();
     }
 })()));
 
-clearInterval(ticker);
-report(true);
+finish(0);

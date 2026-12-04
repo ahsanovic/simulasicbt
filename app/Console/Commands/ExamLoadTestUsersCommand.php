@@ -8,9 +8,9 @@ use App\Models\EventSession;
 use App\Models\ExamAttempt;
 use App\Models\SkbExamAttempt;
 use App\Models\User;
+use App\Support\ModeUjianPassword;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 
 /**
  * Accounts for the exam load test (tools/loadtest/exam-load.mjs).
@@ -48,7 +48,9 @@ class ExamLoadTestUsersCommand extends Command
         }
 
         $count = max(1, (int) $this->option('count'));
-        $password = Hash::make((string) $this->option('password'));
+        // Same cost as real Mode Ujian participants after exam:prepare-logins,
+        // so login timings in the load test match the exam day.
+        $password = ModeUjianPassword::hash((string) $this->option('password'));
         $jabatanId = $this->option('jabatan') !== null ? (int) $this->option('jabatan') : null;
 
         $this->info("Membuat {$count} akun uji di event \"{$session->event->name}\", sesi \"{$session->name}\"...");

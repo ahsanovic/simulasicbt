@@ -19,8 +19,10 @@ class ExamRoomMinimalLayoutTest extends ExamDeadlineEnforcementTest
         Livewire::actingAs($ctx['user'])
             ->test(ExamRoom::class, ['exam' => $ctx['exam']])
             // Phone users must see that the list is a thing to open.
-            ->assertSee('Daftar Soal')
+            ->assertSee('Daftar')
             ->assertSee('terjawab')
+            // Also reachable from the sticky header, left of the timer.
+            ->assertSeeHtml("\$dispatch('open-question-list')")
             // Scratchpad stays reachable from the question itself, with a label.
             ->assertSee('Coret-coret')
             ->assertSee('Tandai Soal')

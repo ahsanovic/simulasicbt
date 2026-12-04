@@ -3,18 +3,6 @@
      sheet discoverable on phones. Needs `sheet` from the x-data on <main>. --}}
 @php $markedCount = $this->answers->where('is_marked', true)->count(); @endphp
 
-<button type="button"
-        @click="sheet = true; $nextTick(() => $root.querySelector('[data-cur]')?.scrollIntoView({ block: 'center' }))"
-        aria-haspopup="dialog"
-        class="flex w-full items-center gap-3 rounded-xl border border-primary-200 bg-white px-4 py-3 text-left shadow-sm transition active:bg-primary-50 xl:hidden">
-    <svg class="h-5 w-5 shrink-0 text-primary-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z"/></svg>
-    <span class="min-w-0 flex-1">
-        <span class="block text-sm font-semibold text-slate-900">Daftar Soal</span>
-        <span class="block text-xs tabular-nums text-slate-500">{{ $this->answeredCount }} terjawab · {{ $this->unansweredCount }} belum @if ($markedCount > 0)· {{ $markedCount }} ditandai @endif</span>
-    </span>
-    <span class="shrink-0 rounded-full bg-primary-50 px-2.5 py-1 text-xs font-semibold text-primary-700">Buka</span>
-</button>
-
 <div x-cloak x-show="sheet" x-transition.opacity class="fixed inset-0 z-[55] bg-slate-900/40 xl:hidden" @click="sheet = false" aria-hidden="true"></div>
 
 <aside role="dialog" aria-label="Daftar soal"

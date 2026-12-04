@@ -51,7 +51,9 @@
         {{-- Minimal layout for simulasi / drill / remedial. `sheet` = phone question list. --}}
         @include('livewire.peserta.exam-room.minimal.header')
 
-        <main x-data="{ sheet: false }" class="mx-auto max-w-6xl px-4 pb-32 pt-5 sm:px-6 xl:pb-12 xl:pt-8">
+        <main x-data="{ sheet: false }"
+              @open-question-list.window="sheet = true; $nextTick(() => $root.querySelector('[data-cur]')?.scrollIntoView({ block: 'center' }))"
+              class="mx-auto max-w-6xl px-4 pb-32 pt-5 sm:px-6 xl:pb-12 xl:pt-8">
             <div class="grid gap-5 xl:grid-cols-[208px_minmax(0,1fr)] xl:gap-14">
                 @include('livewire.peserta.exam-room.minimal.navigation')
 

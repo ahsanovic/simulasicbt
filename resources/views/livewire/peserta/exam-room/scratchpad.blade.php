@@ -8,7 +8,7 @@
          x-transition:enter="transition ease-out duration-200"
          x-transition:enter-start="opacity-0 scale-90"
          x-transition:enter-end="opacity-100 scale-100"
-         class="fixed bottom-6 right-6 z-50 sm:bottom-8 sm:right-8">
+         class="fixed bottom-8 right-8 z-50 max-xl:hidden">
         <div class="relative">
             <button type="button"
                     x-on:click="openScratchpad()"

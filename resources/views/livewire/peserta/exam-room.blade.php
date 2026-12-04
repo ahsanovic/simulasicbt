@@ -5,7 +5,7 @@
 @if ($needsNameConfirmation)
     @include('livewire.peserta.exam-room.confirm-name')
 @else
-<div class="min-h-screen bg-slate-100"
+<div class="{{ $isModeUjian ? 'min-h-screen bg-slate-100' : 'exam-minimal min-h-screen bg-gradient-to-b from-primary-50/70 via-slate-50 to-slate-50' }}"
      @if ($stressTestEnabled)
          x-data="examStressTest({
              enabled: true,
@@ -32,22 +32,37 @@
     <x-peserta.exam-connection-banner attempt-key="skd-{{ $attemptId }}" :answer-version="$answerVersionBase" />
     <x-peserta.exam-time-up-overlay :time-up="$timeUp" :result-url="$resultUrl" />
 
-    @include('livewire.peserta.exam-room.header')
+    @if ($isModeUjian)
+        {{-- Mode Ujian (official exam) keeps the proven layout untouched. --}}
+        @include('livewire.peserta.exam-room.header')
 
-    <main class="mx-auto max-w-screen-2xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8" @if ($isModeUjian) data-exam-content @endif>
-        <div class="grid gap-6 xl:grid-cols-[260px_1fr] 2xl:grid-cols-[280px_1fr]">
-            @include('livewire.peserta.exam-room.navigation')
+        <main class="mx-auto max-w-screen-2xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8" data-exam-content>
+            <div class="grid gap-6 xl:grid-cols-[260px_1fr] 2xl:grid-cols-[280px_1fr]">
+                @include('livewire.peserta.exam-room.navigation')
 
-            <div class="space-y-5 min-w-0">
-                @include('livewire.peserta.exam-room.progress')
-                @unless ($isModeUjian)
-                    @include('livewire.peserta.exam-room.help-items')
-                @endunless
-                @include('livewire.peserta.exam-room.question')
-                @include('livewire.peserta.exam-room.actions')
+                <div class="space-y-5 min-w-0">
+                    @include('livewire.peserta.exam-room.progress')
+                    @include('livewire.peserta.exam-room.question')
+                    @include('livewire.peserta.exam-room.actions')
+                </div>
             </div>
-        </div>
-    </main>
+        </main>
+    @else
+        {{-- Minimal layout for simulasi / drill / remedial. `sheet` = phone question list. --}}
+        @include('livewire.peserta.exam-room.minimal.header')
+
+        <main x-data="{ sheet: false }" class="mx-auto max-w-6xl px-4 pb-32 pt-5 sm:px-6 xl:pb-12 xl:pt-8">
+            <div class="grid gap-5 xl:grid-cols-[208px_minmax(0,1fr)] xl:gap-14">
+                @include('livewire.peserta.exam-room.minimal.navigation')
+
+                <div class="min-w-0 space-y-5">
+                    @include('livewire.peserta.exam-room.minimal.help-items')
+                    @include('livewire.peserta.exam-room.minimal.question')
+                    @include('livewire.peserta.exam-room.minimal.actions')
+                </div>
+            </div>
+        </main>
+    @endif
 
     @if (! $isModeUjian && $this->currentQuestion?->subject->code->value === 'tiu')
         @include('livewire.peserta.exam-room.scratchpad')

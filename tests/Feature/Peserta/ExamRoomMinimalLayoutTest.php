@@ -33,6 +33,31 @@ class ExamRoomMinimalLayoutTest extends ExamDeadlineEnforcementTest
             ->assertDontSee('Navigasi Soal');
     }
 
+    public function test_skip_and_mark_flags_the_question_and_moves_on_without_saving_the_pick(): void
+    {
+        $ctx = $this->createSkdAttempt(expiresInMinutes: 30, subject: SubjectCode::Tiu);
+
+        $component = Livewire::actingAs($ctx['user'])
+            ->test(ExamRoom::class, ['exam' => $ctx['exam']])
+            ->assertSeeHtml('wire:click="skipAndMark"')
+            ->assertSee('Lewati');
+
+        $total = count($component->get('answerStates'));
+        $this->assertGreaterThan(1, $total, 'fixture needs more than one question');
+
+        $firstAnswerId = $component->get('answerStates')[0]['id'];
+
+        $component
+            ->call('skipAndMark')
+            ->assertSet('currentIndex', 1);
+
+        $this->assertDatabaseHas('exam_answers', [
+            'id' => $firstAnswerId,
+            'is_marked' => true,
+            'selected_option_id' => null,
+        ]);
+    }
+
     public function test_mode_ujian_keeps_the_original_layout(): void
     {
         $ctx = $this->createSkdAttempt(expiresInMinutes: 30, modeUjian: true, subject: SubjectCode::Tiu);

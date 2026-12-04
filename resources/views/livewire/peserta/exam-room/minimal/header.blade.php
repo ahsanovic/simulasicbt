@@ -1,14 +1,29 @@
 {{-- Minimal exam header (simulasi, drill, remedial). Mode Ujian keeps exam-room/header. --}}
 <header class="sticky top-0 z-30 border-b border-primary-100 bg-white/90 backdrop-blur">
     <div class="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:px-6">
-        <div class="min-w-0 flex-1">
+        <div class="min-w-0 flex-1 leading-tight">
             <p class="truncate text-sm font-semibold tabular-nums text-slate-900">
                 Soal {{ $currentIndex + 1 }}<span class="font-normal text-slate-400"> / {{ $this->answers->count() }}</span>
                 <span class="ml-2 hidden font-normal text-slate-500 sm:inline">
                     @if ($isDrill) Drill · @elseif ($isRemedial) Remedial · @endif{{ $examTitle }}
                 </span>
             </p>
+            <p class="mt-0.5 truncate text-[11px] tabular-nums text-slate-500">
+                {{ $this->answeredCount }} terjawab · {{ $this->unansweredCount }} belum
+                @if (($markedCount = $this->answers->where('is_marked', true)->count()) > 0)· {{ $markedCount }} ditandai @endif
+            </p>
         </div>
+
+        {{-- Phones/tablets: opens the question sheet from the always-visible header. --}}
+        <button type="button"
+                x-data
+                @click="$dispatch('open-question-list')"
+                aria-haspopup="dialog"
+                aria-label="Buka daftar soal"
+                class="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-primary-200 bg-primary-50 px-2.5 text-sm font-medium text-primary-700 transition active:bg-primary-100 xl:hidden">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z"/></svg>
+            <span>Daftar</span>
+        </button>
 
         <div wire:ignore x-data="examTimer({{ max(0, $this->remainingSeconds) }}, {
             stressMode: @js($stressTestEnabled),

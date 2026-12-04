@@ -429,6 +429,46 @@ class ExamRoom extends Component
         $this->dispatch('question-changed', questionNumber: $this->currentIndex + 1);
     }
 
+    /**
+     * "Lewati & Tandai": flag the current question for review and move on
+     * without saving the on-screen pick (same as jumping via the navigator).
+     * Free for everyone, unlike skipAndMarkQuestion() which needs the item.
+     */
+    public function skipAndMark(): void
+    {
+        if (! $this->ensureWithinDeadline()) {
+            return;
+        }
+
+        $state = $this->currentAnswerState();
+
+        if ($state === null) {
+            return;
+        }
+
+        if (! $state['is_marked']) {
+            ExamAnswer::query()
+                ->whereKey($state['id'])
+                ->where('exam_attempt_id', $this->attemptId)
+                ->update(['is_marked' => true]);
+
+            $this->syncMarkedInMemory(true);
+        }
+
+        $lastIndex = count($this->answerStates) - 1;
+        $target = $this->currentIndex < $lastIndex
+            ? $this->currentIndex + 1
+            : $this->findNextUnansweredIndex(0, $this->currentIndex);
+
+        if ($target === null) {
+            session()->flash('info', 'Soal ditandai. Ini soal terakhir, buka Daftar Soal untuk kembali.');
+
+            return;
+        }
+
+        $this->goToQuestion($target);
+    }
+
     public function goToShop(): void
     {
         $this->redirect(route('peserta.shop.index'), navigate: true);

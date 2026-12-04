@@ -23,5 +23,16 @@
             <svg wire:loading.remove wire:target="next" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
             <svg wire:loading wire:target="next" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>
         </button>
+
+        {{-- Skip: flags the question and moves on without saving the pick. Right of "next". --}}
+        <button type="button"
+                wire:click="skipAndMark"
+                wire:loading.attr="disabled"
+                aria-label="Lewati dan tandai soal ini"
+                class="flex h-12 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 text-sm font-semibold text-amber-800 transition hover:bg-amber-100 active:bg-amber-200 sm:px-4">
+            <span class="sm:hidden">Lewati</span>
+            <span class="hidden sm:inline">Lewati &amp; Tandai</span>
+            <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7"/></svg>
+        </button>
     </div>
 </div>

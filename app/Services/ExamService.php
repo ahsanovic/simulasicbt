@@ -73,7 +73,7 @@ class ExamService
             $difficulty = $exam->settings['difficulty'] ?? 'all';
 
             try {
-                $questions = $generator->generate($difficulty, $this->editionIdsFor($exam, $eventId));
+                $questions = $generator->generate($difficulty, $this->editionIdsFor($exam, $eventId), app(SeenQuestionService::class)->questionIds($user->id));
             } catch (ValidationException $exception) {
                 throw ValidationException::withMessages([
                     'exam' => 'Bank soal tidak cukup untuk memulai ujian. Hubungi admin.',
@@ -174,7 +174,7 @@ class ExamService
             $difficulty = $exam->settings['difficulty'] ?? 'all';
 
             try {
-                $questions = $generator->generate($difficulty, $this->editionIdsFor($exam, $attempt->event_id));
+                $questions = $generator->generate($difficulty, $this->editionIdsFor($exam, $attempt->event_id), app(SeenQuestionService::class)->questionIds($attempt->user_id));
             } catch (ValidationException $exception) {
                 throw ValidationException::withMessages([
                     'reset' => 'Bank soal tidak cukup untuk mengulang ujian.',

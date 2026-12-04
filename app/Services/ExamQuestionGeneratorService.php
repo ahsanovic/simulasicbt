@@ -46,12 +46,17 @@ class ExamQuestionGeneratorService
     }
 
     /**
+     * Each subject block is spread over the sub-materi (and difficulties) in
+     * proportion to the bank, and questions in $avoidIds (already seen by this
+     * user) are only used when the unseen ones run out.
+     *
+     * @param  list<int>  $avoidIds
      * @return Collection<int, int> question IDs in exam order
      */
-    public function generate(string $difficulty = 'all', int|array|null $editions = null): Collection
+    public function generate(string $difficulty = 'all', int|array|null $editions = null, array $avoidIds = []): Collection
     {
         $editionIds = $this->editionIds($editions);
-        $picked = $this->pickFromPool($difficulty, $editionIds) ?? $this->pickFromDatabase($difficulty, $editionIds);
+        $picked = $this->pickFromPool($difficulty, $editionIds, $avoidIds) ?? $this->pickFromDatabase($difficulty, $editionIds, $avoidIds);
         $sortOrder = 1;
 
         return collect($picked)
@@ -100,19 +105,19 @@ class ExamQuestionGeneratorService
         return $ids;
     }
 
-    private function pickFromPool(string $difficulty, array $editionIds): ?array
+    private function pickFromPool(string $difficulty, array $editionIds, array $avoidIds = []): ?array
     {
         $picked = [];
 
         foreach (self::SUBJECT_ORDER as $code) {
             $required = self::COUNTS_BY_SUBJECT[$code->value];
-            $pool = QuestionPool::ids('skd', "{$code->value}:{$difficulty}:e".($editionIds === [] ? 'all' : implode('-', $editionIds)), fn () => $this->baseQuery($code, $difficulty, $editionIds)->pluck('id')->all());
+            $pool = QuestionPool::map('skd', "{$code->value}:{$difficulty}:e".($editionIds === [] ? 'all' : implode('-', $editionIds)), fn () => $this->groupMap($code, $difficulty, $editionIds));
 
             if ($pool === null || count($pool) < $required) {
                 return null; // the database path gives the exact "bank too small" answer
             }
 
-            $picked[] = QuestionPool::sample($pool, $required);
+            $picked[] = QuestionPool::sampleBalanced($pool, $required, $avoidIds);
         }
 
         // Every pick must still be active, of the requested difficulty and of
@@ -150,28 +155,42 @@ class ExamQuestionGeneratorService
      *
      * @return list<list<int>>
      */
-    private function pickFromDatabase(string $difficulty, array $editionIds): array
+    private function pickFromDatabase(string $difficulty, array $editionIds, array $avoidIds = []): array
     {
         $picked = [];
 
         foreach (self::SUBJECT_ORDER as $code) {
             $required = self::COUNTS_BY_SUBJECT[$code->value];
 
-            $ids = $this->baseQuery($code, $difficulty, $editionIds)
-                ->inRandomOrder()
-                ->limit($required)
-                ->pluck('id');
+            $groups = $this->groupMap($code, $difficulty, $editionIds);
 
-            if ($ids->count() < $required) {
+            if (count($groups) < $required) {
                 throw ValidationException::withMessages([
-                    'difficulty' => $this->insufficientMessage($code, $ids->count(), $required),
+                    'difficulty' => $this->insufficientMessage($code, count($groups), $required),
                 ]);
             }
 
-            $picked[] = $ids->map(fn ($id) => (int) $id)->shuffle()->all();
+            $picked[] = QuestionPool::sampleBalanced($groups, $required, $avoidIds);
         }
 
         return $picked;
+    }
+
+    /**
+     * question id => "material|difficulty" for the active bank of one subject.
+     * Questions without a material share the group "0".
+     *
+     * @return array<int, string>
+     */
+    private function groupMap(SubjectCode $code, string $difficulty, array $editionIds): array
+    {
+        $map = [];
+
+        foreach ($this->baseQuery($code, $difficulty, $editionIds)->toBase()->get(['questions.id', 'questions.material_id', 'questions.difficulty']) as $row) {
+            $map[(int) $row->id] = ((int) $row->material_id).'|'.$row->difficulty;
+        }
+
+        return $map;
     }
 
     private function insufficientMessage(SubjectCode $code, int $available, int $required): string

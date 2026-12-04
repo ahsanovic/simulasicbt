@@ -174,14 +174,10 @@ class DrillQuestionGeneratorService
         int $limit,
     ): array {
         $weakCount = (int) max(1, floor($limit * self::MIXED_WEAK_RATIO));
-        $weakIds = array_slice(
-            $this->wrongQuestionIdsForUser($user->id, $subjectCode, $materialIds),
-            0,
-            $weakCount,
-        );
-
+        // Shuffle before cutting: slicing first always kept the same leading weak questions.
+        $weakIds = $this->wrongQuestionIdsForUser($user->id, $subjectCode, $materialIds);
         shuffle($weakIds);
-        $weakIds = array_slice($weakIds, 0, min($weakCount, count($weakIds)));
+        $weakIds = array_slice($weakIds, 0, $weakCount);
 
         $remaining = $limit - count($weakIds);
 

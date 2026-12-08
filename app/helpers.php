@@ -99,6 +99,18 @@ if (! function_exists('exam_passing_grades_profiles')) {
     /** @return array<string, array{twk: int, tiu: int, tkp: int, total: int}> */
     function exam_passing_grades_profiles(): array
     {
+        // Read once per request/job: pages call this for every attempt row, and
+        // each call used to be a settings query (7,000+ on the admin results page).
+        $memo = app('exam.passing_grades_memo');
+
+        return $memo['profiles'] ??= exam_passing_grades_profiles_load();
+    }
+}
+
+if (! function_exists('exam_passing_grades_profiles_load')) {
+    /** @return array<string, array{twk: int, tiu: int, tkp: int, total: int}> */
+    function exam_passing_grades_profiles_load(): array
+    {
         $defaults = config('exam.passing_grades');
         $stored = \App\Models\Setting::getValue('exam_passing_grades');
 

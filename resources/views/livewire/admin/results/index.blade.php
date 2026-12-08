@@ -133,10 +133,21 @@
                     <option value="{{ $option['value'] === 'all' ? '' : $option['value'] }}">{{ $option['label'] }}</option>
                 @endforeach
             </select>
+            <div class="inline-flex w-full shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white sm:w-auto" role="group" aria-label="Rentang waktu">
+                @foreach (['1' => '1 hari', '7' => '7 hari', '30' => '30 hari', 'all' => 'Semua'] as $value => $label)
+                    <button type="button" wire:click="setPeriod('{{ $value }}')" aria-pressed="{{ $period === $value ? 'true' : 'false' }}"
+                            @class(['flex-1 px-3 py-2 text-sm font-medium transition sm:flex-none', 'bg-primary-600 text-white' => $period === $value, 'text-slate-600 hover:bg-slate-50' => $period !== $value])>
+                        {{ $label }}
+                    </button>
+                @endforeach
+            </div>
             <input type="date" wire:model.live="dateFrom" class="ui-input w-full sm:w-40 sm:shrink-0" title="Dari tanggal selesai">
             <input type="date" wire:model.live="dateTo" class="ui-input w-full sm:w-40 sm:shrink-0" title="Sampai tanggal selesai">
         </x-ui.filter-toolbar>
         <p class="mt-3 text-xs text-slate-500">
+            @if ($this->periodStart())
+                Menampilkan hasil sejak {{ \Carbon\Carbon::parse($this->periodStart())->translatedFormat('d M Y') }}. Pilih <strong>Semua</strong> untuk melihat seluruhnya.
+            @endif
             Filter tanggal berdasarkan waktu ujian selesai. Export CSV akan mengikuti filter yang aktif
             @if ($exportRowCount > 0)
                 ({{ number_format($exportRowCount) }} baris).

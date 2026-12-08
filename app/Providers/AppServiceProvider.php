@@ -26,7 +26,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Scoped: reset per request and per queue job, so a changed passing
+        // grade is never served stale by a long-running worker.
+        $this->app->scoped('exam.passing_grades_memo', fn () => new \ArrayObject);
     }
 
     /**

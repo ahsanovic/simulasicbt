@@ -57,12 +57,22 @@ final class ExamResultsQuery
             $query->where('skd_target', $filters->skdTargetFilter);
         }
 
-        if ($filters->dateFrom !== '') {
-            $query->whereDate('submitted_at', '>=', $filters->dateFrom);
+        // Plain range on the column (not DATE(column)) so an index on submitted_at can be used.
+        if ($filters->dateFrom !== '' && ($from = self::day($filters->dateFrom)) !== null) {
+            $query->where('submitted_at', '>=', $from->startOfDay());
         }
 
-        if ($filters->dateTo !== '') {
-            $query->whereDate('submitted_at', '<=', $filters->dateTo);
+        if ($filters->dateTo !== '' && ($to = self::day($filters->dateTo)) !== null) {
+            $query->where('submitted_at', '<=', $to->endOfDay());
+        }
+    }
+
+    private static function day(string $value): ?\Carbon\CarbonImmutable
+    {
+        try {
+            return \Carbon\CarbonImmutable::createFromFormat('Y-m-d', $value) ?: null;
+        } catch (\Throwable) {
+            return null;
         }
     }
 

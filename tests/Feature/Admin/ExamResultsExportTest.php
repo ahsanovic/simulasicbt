@@ -145,6 +145,42 @@ class ExamResultsExportTest extends TestCase
         $this->assertSame(1, $exportRequest?->total_rows);
     }
 
+    public function test_results_page_opens_on_the_last_day_only_and_the_quick_ranges_widen_it(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::Admin]);
+        $this->seedSubmittedAttempt('Peserta Hari Ini', now());
+        $this->seedSubmittedAttempt('Peserta Tiga Hari', now()->subDays(3));
+        $this->seedSubmittedAttempt('Peserta Dua Puluh Hari', now()->subDays(20));
+        $this->seedSubmittedAttempt('Peserta Lama Sekali', now()->subDays(90));
+
+        $page = Livewire::actingAs($admin)->test(Index::class)
+            ->assertSet('period', '1')
+            ->assertSee('Peserta Hari Ini')
+            ->assertDontSee('Peserta Tiga Hari')
+            ->assertDontSee('Peserta Lama Sekali');
+
+        $page->call('setPeriod', '7')->assertSee('Peserta Tiga Hari')->assertDontSee('Peserta Dua Puluh Hari');
+        $page->call('setPeriod', '30')->assertSee('Peserta Dua Puluh Hari')->assertDontSee('Peserta Lama Sekali');
+        $page->call('setPeriod', 'all')->assertSee('Peserta Lama Sekali');
+    }
+
+    public function test_picking_exact_dates_replaces_the_quick_range_and_export_follows_it(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create(['role' => UserRole::Admin]);
+        $this->seedSubmittedAttempt('Budi Hari Ini', now());
+        $this->seedSubmittedAttempt('Budi Sepuluh Hari', now()->subDays(10));
+
+        $page = Livewire::actingAs($admin)->test(Index::class)
+            ->call('requestExport')->assertHasNoErrors();
+        $this->assertSame(1, ExportRequest::query()->latest('id')->first()->total_rows, 'default range exports today only');
+
+        $page->call('dismissExport')
+            ->set('dateFrom', now()->subDays(30)->toDateString())
+            ->assertSet('period', 'all')
+            ->assertSee('Budi Sepuluh Hari');
+    }
+
     public function test_admin_can_download_completed_export(): void
     {
         Storage::fake('local');

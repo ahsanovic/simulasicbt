@@ -30,5 +30,7 @@ class Setting extends Model
                 'type' => $type,
             ],
         );
+
+        app('exam.passing_grades_memo')->exchangeArray([]);
     }
 }
